@@ -9,6 +9,43 @@
   const $ = (sel) => document.querySelector(sel);
   const TV_PREFIX = 'tvk1-';
 
+  // ?sdp=1 → ทดลอง SDP munging (Opus 10 ms, mono, ปิด DTX)
+  const SDP_LOW_LATENCY = (() => {
+    try {
+      return new URLSearchParams(window.location.search).get('sdp') === '1';
+    } catch {
+      return false;
+    }
+  })();
+
+  function lowLatencySdp(sdp) {
+    let out = sdp;
+
+    out = out.replace(/a=fmtp:(\d+)([^\r\n]*)/g, (line, pt, rest) => {
+      if (!/useinbandfec|minptime|usedtx|stereo=/.test(rest)) return line;
+
+      let params = rest.trim();
+      params = params.replace(/minptime=\d+/, 'minptime=10');
+      if (!/minptime=/.test(params)) params += ';minptime=10';
+      params = params
+        .replace(/stereo=\d+/, 'stereo=0')
+        .replace(/sprop-stereo=\d+/, 'sprop-stereo=0');
+      params = params.replace(/usedtx=\d+/, 'usedtx=0');
+      if (!/usedtx=/.test(params)) params += ';usedtx=0';
+
+      return `a=fmtp:${pt} ${params}`;
+    });
+
+    out = out.replace(/a=ptime:\d+/g, 'a=ptime:10');
+    out = out.replace(/a=maxptime:\d+/g, 'a=maxptime:10');
+
+    if (!/a=ptime:10/.test(out)) {
+      out = out.replace(/(a=(?:sendrecv|sendonly|recvonly|inactive)\r?\n)/g, '$1a=ptime:10\r\n');
+    }
+
+    return out;
+  }
+
   const S = {
     room: '',
     peer: null,
@@ -265,7 +302,7 @@
 
       S.stream = stream;
 
-      S.call = S.peer.call(tvId(), stream);
+      S.call = S.peer.call(tvId(), stream, SDP_LOW_LATENCY ? { sdpTransform: lowLatencySdp } : undefined);
       S.call.on('error', (err) => {
         console.warn('[call] error', err);
         toast('ส่งเสียงไม่สำเร็จ');

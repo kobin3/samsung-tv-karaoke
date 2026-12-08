@@ -22,6 +22,8 @@ const ROOT = path.join(__dirname, '..');
 const SHOTS = path.join(ROOT, 'shots');
 const ROOM = String(400000 + Math.floor(Math.random() * 90000));
 const BASE = 'http://localhost:8787';
+const SDP_MODE = process.env.SDP === '1';
+const EXTRA = SDP_MODE ? '&sdp=1' : '';
 
 const results = [];
 
@@ -115,7 +117,7 @@ async function main() {
   try {
     /* ---------------- TV ---------------- */
     tv = await browser.openPage({
-      url: `${BASE}/app/?room=${ROOM}&debug=1&phone=https://karaoke-demo.netlify.app/`,
+      url: `${BASE}/app/?room=${ROOM}&debug=1&phone=https://karaoke-demo.netlify.app/${EXTRA}`,
       width: 1920,
       height: 1080,
     });
@@ -141,7 +143,7 @@ async function main() {
 
     /* ---------------- Phone ---------------- */
     phone = await browser.openPage({
-      url: `${BASE}/?room=${ROOM}&debug=1`,
+      url: `${BASE}/?room=${ROOM}&debug=1${EXTRA}`,
       width: 390,
       height: 844,
       mobile: true,
@@ -236,6 +238,24 @@ async function main() {
     }
 
     record('มีสัญญาณเสียงจากมือถือมาถึงทีวี', rms > 0.001, `rms=${Number(rms).toFixed(4)}`);
+
+    if (SDP_MODE) {
+      const sdpInfo = await phone.evaluate(`(() => {
+        const call = window.__MIC.state.call;
+        const pc = call && call.peerConnection;
+        const sdp = pc && pc.localDescription ? pc.localDescription.sdp : '';
+        return {
+          ptime: /a=ptime:10/.test(sdp),
+          minptime: /minptime=10/.test(sdp),
+          length: sdp.length,
+        };
+      })()`);
+      record(
+        'SDP munging มีผล (ptime 10 ms)',
+        sdpInfo.ptime && sdpInfo.minptime,
+        JSON.stringify(sdpInfo)
+      );
+    }
 
     // ให้แท็บทีวีเป็น foreground เพื่อไม่ให้ timer ถูก throttle (พฤติกรรมของ Chrome)
     await tv.send('Page.bringToFront');

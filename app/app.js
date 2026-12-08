@@ -22,6 +22,9 @@
   const HAS_PHONE_BASE =
     PHONE_BASE.length > 0 && !PHONE_BASE.includes('YOUR-KARAOKE-PHONE');
 
+  // ?sdp=1 หรือ config.sdpLowLatency → เปิดทดลอง SDP munging
+  const SDP_LOW_LATENCY = CFG.sdpLowLatency === true || QUERY.get('sdp') === '1';
+
   function escapeHtml(value) {
     return String(value == null ? '' : value)
       .replace(/&/g, '&amp;')
@@ -652,6 +655,42 @@
     el.textContent = text;
   }
 
+  /* ---------------- SDP munging (ลด algorithmic delay ของ Opus) ---------------- */
+
+  /**
+   * แก้ SDP ก่อน setLocalDescription:
+   *  - ptime/maxptime = 10 ms (จาก 20) → ลด packetization delay ~10 ms
+   *  - stereo=0 (เสียงไมค์เป็น mono อยู่แล้ว ลด overhead)
+   *  - usedtx=0 (กันเสียงหายตอนเงียบ)
+   */
+  function lowLatencySdp(sdp) {
+    let out = sdp;
+
+    out = out.replace(/a=fmtp:(\d+)([^\r\n]*)/g, (line, pt, rest) => {
+      if (!/useinbandfec|minptime|usedtx|stereo=/.test(rest)) return line;
+
+      let params = rest.trim();
+      params = params.replace(/minptime=\d+/, 'minptime=10');
+      if (!/minptime=/.test(params)) params += ';minptime=10';
+      params = params
+        .replace(/stereo=\d+/, 'stereo=0')
+        .replace(/sprop-stereo=\d+/, 'sprop-stereo=0');
+      params = params.replace(/usedtx=\d+/, 'usedtx=0');
+      if (!/usedtx=/.test(params)) params += ';usedtx=0';
+
+      return `a=fmtp:${pt} ${params}`;
+    });
+
+    out = out.replace(/a=ptime:\d+/g, 'a=ptime:10');
+    out = out.replace(/a=maxptime:\d+/g, 'a=maxptime:10');
+
+    if (!/a=ptime:10/.test(out)) {
+      out = out.replace(/(a=(?:sendrecv|sendonly|recvonly|inactive)\r?\n)/g, '$1a=ptime:10\r\n');
+    }
+
+    return out;
+  }
+
   function startPeer() {
     if (typeof window.Peer === 'undefined') {
       setPeerBadge('err', 'ไม่พบ PeerJS');
@@ -694,6 +733,7 @@
     });
 
     peer.on('call', (call) => {
+      if (SDP_LOW_LATENCY && call.options) call.options.sdpTransform = lowLatencySdp;
       state.calls.set(call.peer, call);
       try {
         call.answer(); // รับเสียงอย่างเดียว ไม่ส่งอะไรกลับ
@@ -1272,6 +1312,7 @@
       `Mic gain                   : ${Number(CFG.micGain ?? 1).toFixed(2)}`,
       `Jitter buffer target       : ${Math.round(state.jitterTarget * 1000)} ms`,
       `Echo guard                 : ${ECHO_GUARD ? `on (${activeNotches()} notch)` : 'off'}`,
+      `SDP low-latency            : ${SDP_LOW_LATENCY ? 'on (Opus 10 ms)' : 'off'}`,
       `Gate threshold             : ${Math.round(state.gateDb)} dB`,
       ...micNetLines(),
       `AudioContext               : ${state.audio ? state.audio.ctx.state : 'not created'}`,

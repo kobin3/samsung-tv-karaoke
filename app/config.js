@@ -19,4 +19,6 @@ window.KARAOKE_CONFIG = {
   jitterBuffer: 0.05,
   echoGuard: true,
   gateDb: -42,
+  // ทดลอง SDP munging (Opus 10 ms, mono, ปิด DTX) — ผลตอบแทนน้อย ~10 ms
+  sdpLowLatency: false,
 };
