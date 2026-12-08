@@ -246,7 +246,7 @@ YouTube โหลดไหม · `phoneBase` ตั้งไว้หรือ�
 
 ## ดูดีเลย์ / เส้นทางการเชื่อมต่อ
 
-มุมขวาบนของจอทีวีมีป้ายสถานะเส้นทาง เช่น **`LAN · 8 ms · buf 100`**
+มุมขวาบนของจอทีวีมีป้ายสถานะเส้นทาง เช่น **`LAN · 4 ms · ~230 ms รวม`**
 
 | ป้าย | ความหมาย |
 |---|---|
@@ -255,14 +255,20 @@ YouTube โหลดไหม · `phoneBase` ตั้งไว้หรือ�
 | **`RELAY`** | ผ่าน TURN ทางอินเทอร์เน็ต — ช้า ต้องแก้เครือข่าย |
 
 ตัวเลข:
-- `ms` = RTT ของคู่ ICE (ไป-กลับ)
-- `buf` = jitter buffer ที่ Chrome ใช้จริง (มิลลิวินาที)
+- `4 ms` = RTT ของคู่ ICE (ไป-กลับ)
+- `~230 ms รวม` = **ประมาณความหน่วงที่ได้ยิน** = RTT/2 + jitter buffer + audio output ของทีวี
 
 **วินิจฉัย:**
-- ขึ้น `LAN` + RTT ต่ำ แต่ยังหน่วง → ต้นเหตุอยู่ที่ audio pipeline ของทีวี (เปิด Game Mode, ปิด Adaptive Sound)
+- ขึ้น `LAN` + RTT ต่ำ แต่ตัวเลขรวมยังสูง → ส่วนเกินมาจาก **audio pipeline ของทีวี** (เปิด Game Mode, ปิด Adaptive Sound)
 - ขึ้น `P2P` หรือ `RELAY` → มือถือกับทีวีคนละวง (เช่น 2.4GHz/5GHz คนละ VLAN, guest network, AP isolation)
 
-รายละเอียดเต็มดูที่ **Diagnostics (กด D)** → `Link (mic 1) : host 192.168.1.7 → 192.168.1.42 · RTT 8 ms · buf 100 ms`
+**Diagnostics (กด D)** แยกให้เห็นทุกส่วน:
+```
+Link (mic 1)              : host 192.168.1.7 → 192.168.1.42 · RTT 4 ms
+  ↳ buffer 74 ms · output 155 ms · base 5 ms
+  ↳ ประมาณความหน่วงที่ได้ยิน : ~236 ms
+```
+(`output` = `AudioContext.outputLatency` ที่ระบบรายงาน — ถ้าทีวีไม่รายงานจะเป็น `?`)
 
 ## เวอร์ชัน
 

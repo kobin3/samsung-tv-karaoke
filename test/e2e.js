@@ -284,11 +284,13 @@ async function main() {
       .waitFor(
         `(() => {
           const mic = window.__KARAOKE.state.mics.values().next().value;
-          if (!mic || !mic.net) return null;
+          if (!mic || !mic.net || mic.net.totalMs == null) return null;
           return {
             type: mic.net.type,
             rtt: mic.net.rttMs,
             buffer: mic.net.bufferMs,
+            output: mic.net.outputMs,
+            total: mic.net.totalMs,
             local: mic.net.local,
             remote: mic.net.remote,
           };

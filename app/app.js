@@ -335,7 +335,15 @@
       } else {
         lines.push(
           `Link (mic ${index})              : ${net.type} ${net.local || '?'} → ${net.remote || '?'}` +
-            ` · RTT ${net.rttMs == null ? '?' : net.rttMs} ms · buf ${net.bufferMs == null ? '?' : net.bufferMs} ms`
+            ` · RTT ${net.rttMs == null ? '?' : net.rttMs} ms`
+        );
+        lines.push(
+          `  ↳ buffer ${net.bufferMs == null ? '?' : net.bufferMs} ms` +
+            ` · output ${net.outputMs == null ? '?' : net.outputMs} ms` +
+            ` · base ${net.baseMs == null ? '?' : net.baseMs} ms`
+        );
+        lines.push(
+          `  ↳ ประมาณความหน่วงที่ได้ยิน : ~${net.totalMs == null ? '?' : net.totalMs} ms`
         );
       }
       index += 1;
@@ -363,13 +371,18 @@
     const label = CANDIDATE_LABEL[worst.type] || String(worst.type).toUpperCase();
     const parts = [label];
     if (typeof worst.rttMs === 'number') parts.push(`${worst.rttMs} ms`);
-    if (typeof worst.bufferMs === 'number') parts.push(`buf ${worst.bufferMs}`);
+    if (typeof worst.totalMs === 'number' && worst.totalMs > 0) {
+      parts.push(`~${worst.totalMs} ms รวม`);
+    } else if (typeof worst.bufferMs === 'number') {
+      parts.push(`buf ${worst.bufferMs}`);
+    }
 
     el.textContent = parts.join(' · ');
     el.classList.remove('hidden', 'good', 'warn', 'bad');
 
-    if (worst.type === 'relay' || (worst.rttMs || 0) > 120) el.classList.add('bad');
-    else if (worst.type !== 'host' || (worst.rttMs || 0) > 40) el.classList.add('warn');
+    const total = worst.totalMs || 0;
+    if (worst.type === 'relay' || (worst.rttMs || 0) > 120 || total > 260) el.classList.add('bad');
+    else if (worst.type !== 'host' || (worst.rttMs || 0) > 40 || total > 150) el.classList.add('warn');
     else el.classList.add('good');
   }
 
@@ -422,7 +435,33 @@
         lost = r.packetsLost || 0;
       });
 
-      mic.net = { type, local, remote, rttMs, bufferMs, lost, at: Date.now() };
+      // ความหน่วงฝั่งทีวี (audio output ของ Tizen/ระบบปฏิบัติการ)
+      const ctx = state.audio && state.audio.ctx;
+      const baseMs =
+        ctx && typeof ctx.baseLatency === 'number' && ctx.baseLatency > 0
+          ? Math.round(ctx.baseLatency * 1000)
+          : null;
+      const outputMs =
+        ctx && typeof ctx.outputLatency === 'number' && ctx.outputLatency > 0
+          ? Math.round(ctx.outputLatency * 1000)
+          : null;
+
+      const totalMs = Math.round(
+        (rttMs || 0) / 2 + (bufferMs || 0) + (outputMs || 0) + (baseMs || 0)
+      );
+
+      mic.net = {
+        type,
+        local,
+        remote,
+        rttMs,
+        bufferMs,
+        lost,
+        baseMs,
+        outputMs,
+        totalMs,
+        at: Date.now(),
+      };
     }
 
     renderLinkBadge();
