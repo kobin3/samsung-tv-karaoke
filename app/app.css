@@ -404,6 +404,25 @@ body[data-mode="playing"] .hints {
   text-shadow: 0 1px 12px rgba(0, 0, 0, .9);
 }
 
+/* ---------------- Version badge ---------------- */
+
+.app-version {
+  position: absolute;
+  right: 1.4vw;
+  bottom: 1vh;
+  font-size: 1.4vh;
+  letter-spacing: .08em;
+  color: rgba(255, 255, 255, .34);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  z-index: 40;
+}
+
+body[data-mode="playing"] .app-version {
+  color: rgba(255, 255, 255, .55);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, .9);
+}
+
 /* ---------------- Diagnostics ---------------- */
 
 .diag {

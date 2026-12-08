@@ -655,6 +655,9 @@
   }
 
   function boot() {
+    const versionEl = document.querySelector('#app-version');
+    if (versionEl) versionEl.textContent = `v${window.KARAOKE_VERSION || 'dev'}`;
+
     bindEvents();
 
     const params = new URLSearchParams(window.location.search);

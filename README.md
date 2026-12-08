@@ -243,6 +243,27 @@ YouTube โหลดไหม · `phoneBase` ตั้งไว้หรือ�
 
 ---
 
+## เวอร์ชัน
+
+เลข version แสดงที่ **มุมขวาล่างของจอทีวี** และในหน้า **Diagnostics** (กด **D**)
+ส่วนหน้าเว็บมือถือแสดงมุมขวาบน — ใช้เช็กว่ารันโค้ดเวอร์ชันไหนอยู่ (สำคัญเพราะ GitHub Pages แคชไฟล์)
+
+ต้องตรงกัน 3 ไฟล์ + cache-bust 2 ไฟล์ (มี `npm run check` ตรวจให้):
+
+| ไฟล์ | ค่า |
+|---|---|
+| `app/version.js` | `window.KARAOKE_VERSION = '1.1.0'` |
+| `phone/version.js` | `window.KARAOKE_VERSION = '1.1.0'` |
+| `package.json` | `"version": "1.1.0"` |
+| `app/index.html` + `phone/index.html` | `?v=1.1.0` |
+
+เปลี่ยนทั้งหมดพร้อมกันด้วยคำสั่งเดียว:
+
+```powershell
+npm run bump 1.2.0
+npm run check
+```
+
 ## ทดสอบ
 
 ```powershell

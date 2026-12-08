@@ -47,12 +47,14 @@ const required = [
   'app/app.js',
   'app/app.css',
   'app/config.js',
+  'app/version.js',
   'app/icon.png',
   'app/vendor/peerjs.min.js',
   'app/vendor/qrcode.js',
   'phone/index.html',
   'phone/phone.js',
   'phone/phone.css',
+  'phone/version.js',
   'phone/vendor/peerjs.min.js',
   'scripts/build.ps1',
   'scripts/install.ps1',
@@ -155,6 +157,47 @@ if (fs.existsSync(cfgPath)) {
     warn('ยังไม่ได้ใส่ phoneBase จริงใน app/config.js (QR จะไม่ทำงาน)');
   } else {
     ok('phoneBase ถูกตั้งค่าแล้ว');
+  }
+}
+
+/* ---------------------------------------------------------------- */
+
+console.log('\n[7] เลขเวอร์ชัน');
+
+function readVersion(relative) {
+  try {
+    const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+    const match = text.match(/KARAOKE_VERSION\s*=\s*['"]([^'"]+)['"]/);
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+const appVersion = readVersion('app/version.js');
+const phoneVersion = readVersion('phone/version.js');
+const packageVersion = JSON.parse(
+  fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')
+).version;
+
+if (appVersion && appVersion === phoneVersion && appVersion === packageVersion) {
+  ok(`version ตรงกันทั้ง 3 ไฟล์: ${appVersion}`);
+} else {
+  fail(
+    `version ไม่ตรงกัน — app=${appVersion} phone=${phoneVersion} package=${packageVersion}`
+  );
+}
+
+for (const page of ['app/index.html', 'phone/index.html']) {
+  const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
+  const tags = [...html.matchAll(/\?v=([^"']+)/g)].map((m) => m[1]);
+
+  if (!tags.length) {
+    warn(`${page} ไม่มี ?v= cache-bust`);
+  } else if (tags.every((tag) => tag === appVersion)) {
+    ok(`${page} cache-bust = v${appVersion}`);
+  } else {
+    fail(`${page} ใช้ ?v= ไม่ตรงกับ version: ${[...new Set(tags)].join(', ')}`);
   }
 }
 

@@ -14,6 +14,7 @@
   const $ = (sel, root) => (root || document).querySelector(sel);
 
   const CFG = window.KARAOKE_CONFIG || {};
+  const VERSION = window.KARAOKE_VERSION || 'dev';
 
   // ?phone=https://... ใช้สำหรับพรีวิว/ทดสอบ โดยไม่ต้องแก้ config.js
   const QUERY = new URLSearchParams(window.location.search);
@@ -1020,6 +1021,7 @@
     const lines = [
       'TV KARAOKE — DIAGNOSTICS',
       '─────────────────────────────',
+      `Version                    : ${VERSION}`,
       `WebRTC (RTCPeerConnection) : ${window.RTCPeerConnection ? 'YES' : 'NO'}`,
       `Web Audio API              : ${window.AudioContext || window.webkitAudioContext ? 'YES' : 'NO'}`,
       `Tizen runtime              : ${window.tizen ? 'YES' : 'NO (browser)'}`,
@@ -1168,6 +1170,9 @@
   /* ------------------------------------------------------------------ */
 
   function boot() {
+    const badge = $('#app-version');
+    if (badge) badge.textContent = `v${VERSION}`;
+
     renderRoom();
     renderQueue();
     renderMics();
