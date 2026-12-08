@@ -1,7 +1,18 @@
 # TV Karaoke — แอปคาราโอเกะบน Samsung Tizen TV
 
-> หน้าเว็บมือถือ (deploy แล้ว): **https://kobin3.github.io/samsung-tv-karaoke/**
-> — ใช้ URL นี้เป็น `phoneBase` ใน `app/config.js`
+> **deploy แล้ว:**
+> - หน้าเว็บมือถือ → <https://kobin3.github.io/samsung-tv-karaoke/>
+> - แอปทีวี (เวอร์ชันเว็บ) → <https://kobin3.github.io/samsung-tv-karaoke/tv/>
+>
+> ใช้ URL แรกเป็น `phoneBase` ใน `app/config.js`
+
+## ⚡ ทางลัด: ลองก่อนโดยไม่ต้องติดตั้ง .wgt
+
+เปิด **<https://kobin3.github.io/samsung-tv-karaoke/tv/>** ในเบราว์เซอร์ของทีวี
+→ สแกน QR ด้วยมือถือ → ร้องได้เลย (ไม่ต้องมี Tizen Studio, ไม่ต้องเปิด Developer Mode)
+
+ข้อจำกัด: ต้องพิมพ์ URL ด้วยรีโมททุกครั้ง, ไม่มีไอคอนในเมนู Apps, และรีโมทอาจเลื่อนโฟกัสได้จำกัด
+ถ้าอยากได้ประสบการณ์เต็ม → ทำขั้นตอนที่ 2–3 เพื่อติดตั้งเป็นแอปจริง
 
 คาราโอเกะที่ **ติดตั้งเป็นแอปอยู่ในทีวี** (ไม่ต้องมีคอมต่อ HDMI)
 **มือถือเป็นไมค์** ผ่าน Wi-Fi บ้านเดียวกัน — เสียงวิ่ง P2P ระหว่างมือถือกับทีวี
@@ -36,6 +47,17 @@
 
 ---
 
+## เริ่มใช้งานเร็ว: เลือก 1 ใน 2 ทาง
+
+| | **ทาง A — ไม่ต้องติดตั้ง/ไม่ต้องเซ็น** | **ทาง B — ติดตั้งเป็นแอป (.wgt)** |
+|---|---|---|
+| ต้องมี | แค่ GitHub Pages (ฟรี) | Tizen Studio + บัญชี Samsung Developer + DUID ทีวี |
+| เปิดแอปทีวีที่ | `https://<user>.github.io/<repo>/tv/` ในเบราว์เซอร์ทีวี | เมนู **Apps** บนทีวี |
+| ข้อดี | เริ่มได้ทันที ไม่ต้องสร้าง certificate | เปิดจากรีโมทได้เลย ไม่ต้องพิมพ์ URL |
+| ข้อจำกัด | พิมพ์ URL ครั้งแรกด้วยรีโมท, มีแถบเบราว์เซอร์คั่น | เตรียมเครื่องมือ ~20 นาที |
+
+> ทั้งสองทางใช้โค้ดชุดเดียวกัน — เลือกทางไหนก็ได้ ไม่ต้องแก้ไฟล์
+
 ## โครงสร้างโปรเจกต์
 
 ```
@@ -56,11 +78,13 @@ samsung-tv-karaoke/
 ├─ scripts/
 │  ├─ build.ps1         แพ็ก + เซ็น .wgt
 │  ├─ install.ps1       ติดตั้งลงทีวีผ่าน sdb
+│  ├─ build-pages.js    ประกอบ dist/pages (phone ที่ / , app ที่ /tv/)
 │  └─ make-icon.py      สร้างไอคอนใหม่
 ├─ test/
 │  ├─ check.js          ตรวจความพร้อมของไฟล์
 │  ├─ e2e.js            ทดสอบจริงด้วย Chrome (ไมค์ → ทีวี → คิว → YouTube)
-│  ├─ subpath.js        ทดสอบว่า phone/ ทำงานใต้ subpath (แบบ GitHub Pages)
+│  ├─ pages.js          ทดสอบ artifact ของ GitHub Pages (ทั้ง / และ /tv/)
+│  ├─ subpath.js        ทดสอบว่า phone/ ทำงานใต้ subpath
 │  ├─ cdp.js            ตัวช่วย DevTools Protocol
 │  └─ signaling.js      ทดสอบว่าต่อ PeerJS cloud ได้
 ├─ .github/workflows/
@@ -79,12 +103,19 @@ samsung-tv-karaoke/
 ### ตัวเลือก A: GitHub Pages (มากับ repo อยู่แล้ว)
 
 โปรเจกต์นี้มี workflow [`pages.yml`](.github/workflows/pages.yml) ให้แล้ว —
-อัปโหลด **เฉพาะ `phone/`** เป็น artifact ไม่ต้องย้ายไฟล์
+มันรัน `scripts/build-pages.js` เพื่อประกอบ artifact เป็น:
+
+```
+/       ← หน้าเว็บมือถือ (phone/)
+/tv/    ← แอปทีวี (app/) เปิดในเบราว์เซอร์ทีวีได้ทันที ไม่ต้องเซ็น
+```
 
 1. push โปรเจกต์ขึ้น GitHub (repo ต้อง **public** — Pages ฟรีใช้กับ private repo ไม่ได้)
 2. เข้า **Settings → Pages → Build and deployment → Source** เลือก **GitHub Actions**
-3. push ไฟล์ใน `phone/` ครั้งถัดไป (หรือกด **Run workflow** ด้วยมือ) → deploy อัตโนมัติ
-4. ได้ URL: `https://<username>.github.io/<repo>/`
+3. push ไฟล์ใน `phone/` หรือ `app/` ครั้งถัดไป (หรือกด **Run workflow** ด้วยมือ) → deploy อัตโนมัติ
+4. ได้ 2 URL:
+   - มือถือ: `https://<username>.github.io/<repo>/`
+   - **ทีวี: `https://<username>.github.io/<repo>/tv/`** ← เปิดในเบราว์เซอร์ทีวี
 
 > มีไฟล์ `phone/.nojekyll` กัน Jekyll ประมวลผลไฟล์โดยไม่จำเป็น
 
@@ -136,6 +167,11 @@ npm run check                              # ตรวจไฟล์ + ไอ�
 ---
 
 ## ขั้นตอนที่ 3 — ติดตั้งลงทีวี
+
+> **ข้ามขั้นตอนที่ 2–3 ได้เลยถ้าเลือก “ทาง A”** — เปิด
+> `https://<user>.github.io/<repo>/tv/` ในเบราว์เซอร์ทีวี
+> แล้วไปขั้นตอนที่ 4 ต่อได้ทันที (ไม่ต้องมี Tizen Studio)
+> ขั้นตอนนี้จำเป็นเฉพาะเมื่ออยากได้ไอคอนในเมนู Apps เท่านั้น
 
 ### 3.1 เปิด Developer Mode
 
@@ -205,12 +241,15 @@ YouTube โหลดไหม · `phoneBase` ตั้งไว้หรือ�
 ## ทดสอบ
 
 ```powershell
-npm run check      # ตรวจไฟล์, config.xml, ไอคอน, syntax
-npm run signal     # ตรวจว่าต่อ PeerJS cloud ได้
-npm run subpath    # ตรวจว่า phone/ ทำงานเมื่ออยู่ใต้ subpath (แบบ GitHub Pages)
-npm run live <url> # ตรวจหน้าเว็บที่ deploy จริงแล้ว
-npm run dev        # เปิด dev-server (ทดสอบในบ้าน)
-npm run e2e        # ทดสอบ end-to-end ด้วย Chrome จริง (ต้องรัน npm run dev ก่อน)
+npm run check       # ตรวจไฟล์, config.xml, ไอคอน, syntax
+npm run signal      # ตรวจว่าต่อ PeerJS cloud ได้
+npm run pages       # ประกอบ dist/pages (phone + tv) สำหรับ GitHub Pages
+npm run test:pages  # ทดสอบ / และ /tv/ บน artifact เดียวกัน
+npm run subpath     # ตรวจว่า phone/ ทำงานเมื่ออยู่ใต้ subpath
+npm run live <url>  # ตรวจหน้าเว็บมือถือที่ deploy จริงแล้ว
+npm run test:live-tv# ตรวจแอปทีวีที่ deploy จริง (/tv/)
+npm run dev         # เปิด dev-server (ทดสอบในบ้าน)
+npm run e2e         # ทดสอบ end-to-end ด้วย Chrome จริง (ต้องรัน npm run dev ก่อน)
 ```
 
 `npm run e2e` จะเปิด Chrome headless 2 หน้า (ทีวี + มือถือ) ใช้ **ไมค์ปลอม** ของ Chrome

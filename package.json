@@ -8,7 +8,11 @@
     "check": "node test/check.js",
     "signal": "node test/signaling.js",
     "subpath": "node test/subpath.js",
+    "pages": "node scripts/build-pages.js",
+    "test:pages": "node test/pages.js",
+    "test:live-tv": "node test/live-tv.js https://kobin3.github.io/samsung-tv-karaoke/tv/",
     "live": "node test/live.js",
+    "tv": "node test/tv-web.js",
     "e2e": "node test/e2e.js",
     "pack": "powershell -ExecutionPolicy Bypass -File scripts/build.ps1",
     "icon": "python scripts/make-icon.py"
