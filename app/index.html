@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920, initial-scale=1">
+  <title>TV Karaoke</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body data-mode="idle">
+  <div id="stage">
+
+    <!-- YouTube (เต็มจอ) -->
+    <div id="player-layer">
+      <div id="yt"></div>
+    </div>
+
+    <!-- เงาไล่ระดับกันตัวหนังสือจมวิดีโอ -->
+    <div class="shades">
+      <div class="shade-top"></div>
+      <div class="shade-bottom"></div>
+    </div>
+
+    <!-- Overlay -->
+    <div id="overlay">
+      <header class="topbar">
+        <div class="brand"><span class="brand-dot"></span>KARAOKE</div>
+        <div id="now-title" class="now-title">พร้อมร้อง</div>
+        <div id="mic-chips" class="mic-chips"></div>
+      </header>
+
+      <!-- หน้าแรก -->
+      <section id="home" class="home">
+        <div class="home-left">
+          <div class="eyebrow">สแกนเพื่อเป็นไมค์</div>
+          <div id="qr" class="qr"></div>
+          <div class="room">ห้อง <b id="room-code">------</b></div>
+          <div id="phone-url" class="phone-url"></div>
+          <div id="peer-state" class="peer-state">กำลังเชื่อมต่อ…</div>
+        </div>
+
+        <div class="home-right">
+          <div class="queue-head">
+            <h2>คิวเพลง</h2>
+            <span id="queue-count" class="queue-count">0</span>
+          </div>
+          <ol id="queue" class="queue"></ol>
+          <div id="queue-empty" class="empty">
+            ยังไม่มีเพลง<br>
+            <span>เปิดหน้าเว็บมือถือ แล้ววางลิงก์ YouTube เพื่อเพิ่มเพลง</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- แถบล่าง -->
+      <footer class="bottombar">
+        <div class="progress"><div id="progress-bar"></div></div>
+        <div id="hints" class="hints"></div>
+      </footer>
+    </div>
+
+    <!-- Diagnostics -->
+    <div id="diag" class="diag hidden"></div>
+    <div id="toast" class="toast"></div>
+    <div id="fx" class="fx"></div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="vendor/peerjs.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

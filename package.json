@@ -1,0 +1,23 @@
+{
+  "name": "samsung-tv-karaoke",
+  "version": "1.0.0",
+  "private": true,
+  "description": "คาราโอเกะบน Samsung Tizen TV — แอป .wgt + มือถือเป็นไมค์ผ่าน WebRTC (ไม่ต้องมี PC)",
+  "scripts": {
+    "dev": "node dev-server.js",
+    "check": "node test/check.js",
+    "signal": "node test/signaling.js",
+    "subpath": "node test/subpath.js",
+    "e2e": "node test/e2e.js",
+    "pack": "powershell -ExecutionPolicy Bypass -File scripts/build.ps1",
+    "icon": "python scripts/make-icon.py"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "peerjs": "^1.5.5",
+    "qrcode-generator": "^2.0.4",
+    "selfsigned": "^2.4.1"
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+data/
+shots/*.tmp
+*.log
+.chrome-tmp*
+dev-server.log
+dev-server.err.log

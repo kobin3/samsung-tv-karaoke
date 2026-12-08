@@ -1,0 +1,313 @@
+# TV Karaoke — แอปคาราโอเกะบน Samsung Tizen TV
+
+คาราโอเกะที่ **ติดตั้งเป็นแอปอยู่ในทีวี** (ไม่ต้องมีคอมต่อ HDMI)
+**มือถือเป็นไมค์** ผ่าน Wi-Fi บ้านเดียวกัน — เสียงวิ่ง P2P ระหว่างมือถือกับทีวี
+
+> พัฒนาสำหรับ Samsung Neo QLED **QA65QN70FAKXXT** (2025, Tizen 9.0 / Chromium M120)
+> แต่ใช้ได้กับทีวี Samsung ปี 2022 ขึ้นไป (web engine M85+) ที่เปิด Developer Mode ได้
+
+---
+
+## ทำไมต้องมี "หน้าเว็บมือถือ" แยกออกมา
+
+สามข้อจำกัดที่กำหนดสถาปัตยกรรมนี้:
+
+| ข้อจำกัด | ผลที่ตามมา |
+|---|---|
+| แอป Tizen **จับเสียงไมค์ไม่ได้** (ไม่มี API และไม่มีช่องต่อไมค์) | ต้องรับเสียงจากอุปกรณ์อื่น |
+| แอป Tizen **เปิดพอร์ตเป็นเซิร์ฟเวอร์ไม่ได้** (native ก็ไม่ให้ listen TCP) | ทีวีเป็น relay เองไม่ได้ |
+| `getUserMedia` บนมือถือ **บังคับ HTTPS** | หน้าเว็บมือถือต้อง host บน HTTPS |
+
+จึงใช้ **PeerJS cloud** เป็นตัวจับคู่ (signaling) ฟรี แล้วให้เสียงวิ่ง **WebRTC P2P ใน LAN**
+→ host หน้าเว็บมือถือแค่ **ครั้งเดียว** (ฟรี) หลังจากนั้นไม่ต้องมีคอมอีก
+
+```
+        ┌──────────────┐   WebRTC audio (LAN, P2P)   ┌──────────────┐
+        │  ทีวี Samsung │ ◄─────────────────────────► │    มือถือ     │
+        │  (แอป .wgt)   │                             │ (เว็บ static) │
+        └──────┬───────┘                             └──────┬───────┘
+               │  wss (แค่จับคู่)                            │
+               └────────► 0.peerjs.com ◄────────────────────┘
+                        (signaling ฟรี)
+```
+
+---
+
+## โครงสร้างโปรเจกต์
+
+```
+samsung-tv-karaoke/
+├─ app/                 ← แอปทีวี (แพ็กเป็น .wgt)
+│  ├─ config.xml        Tizen manifest
+│  ├─ config.js         ⚠️ ใส่ URL หน้าเว็บมือถือที่นี่
+│  ├─ index.html
+│  ├─ app.js            PeerJS receiver + YouTube + คิว + มิกเซอร์
+│  ├─ app.css
+│  ├─ icon.png          512x423
+│  └─ vendor/           peerjs.min.js, qrcode.js (ฝังมาให้ ไม่ต้องโหลด CDN)
+├─ phone/               ← หน้าเว็บมือถือ (host ฟรีครั้งเดียว)
+│  ├─ index.html
+│  ├─ phone.js          ไมค์ + คิวเพลง
+│  ├─ phone.css
+│  └─ vendor/peerjs.min.js
+├─ scripts/
+│  ├─ build.ps1         แพ็ก + เซ็น .wgt
+│  ├─ install.ps1       ติดตั้งลงทีวีผ่าน sdb
+│  └─ make-icon.py      สร้างไอคอนใหม่
+├─ test/
+│  ├─ check.js          ตรวจความพร้อมของไฟล์
+│  ├─ e2e.js            ทดสอบจริงด้วย Chrome (ไมค์ → ทีวี → คิว → YouTube)
+│  ├─ subpath.js        ทดสอบว่า phone/ ทำงานใต้ subpath (แบบ GitHub Pages)
+│  ├─ cdp.js            ตัวช่วย DevTools Protocol
+│  └─ signaling.js      ทดสอบว่าต่อ PeerJS cloud ได้
+├─ .github/workflows/
+│  └─ pages.yml         deploy phone/ ขึ้น GitHub Pages
+├─ dev-server.js        ใช้ทดสอบในบ้าน (ไม่ต้องใช้ตอนใช้งานจริง)
+└─ shots/               ภาพหน้าจอจากการทดสอบ
+```
+
+---
+
+## ขั้นตอนที่ 1 — host หน้าเว็บมือถือ (ครั้งเดียว)
+
+หน้าเว็บมือถือต้องเป็น **HTTPS** ไม่งั้นเบราว์เซอร์จะไม่ให้ใช้ไมค์
+โฟลเดอร์ `phone/` เป็น **static ล้วน** (ไม่มี build step, ไม่มี API) → host ที่ไหนก็ได้
+
+### ตัวเลือก A: GitHub Pages (มากับ repo อยู่แล้ว)
+
+โปรเจกต์นี้มี workflow [`pages.yml`](.github/workflows/pages.yml) ให้แล้ว —
+อัปโหลด **เฉพาะ `phone/`** เป็น artifact ไม่ต้องย้ายไฟล์
+
+1. push โปรเจกต์ขึ้น GitHub (repo ต้อง **public** — Pages ฟรีใช้กับ private repo ไม่ได้)
+2. เข้า **Settings → Pages → Build and deployment → Source** เลือก **GitHub Actions**
+3. push ไฟล์ใน `phone/` ครั้งถัดไป (หรือกด **Run workflow** ด้วยมือ) → deploy อัตโนมัติ
+4. ได้ URL: `https://<username>.github.io/<repo>/`
+
+> มีไฟล์ `phone/.nojekyll` กัน Jekyll ประมวลผลไฟล์โดยไม่จำเป็น
+
+ถ้าอยากแยก repo เฉพาะหน้าเว็บ: เอา **เนื้อใน** `phone/` ไปวางที่ root ของ repo ใหม่
+แล้วตั้ง Pages เป็น *Deploy from a branch* → `main` → `/ (root)`
+
+### ตัวเลือก B: Netlify Drop (เร็วสุด ไม่ต้องมีบัญชี)
+
+1. zip โฟลเดอร์ `phone/`
+2. ลากไปวางที่ <https://app.netlify.com/drop>
+3. ได้ URL เช่น `https://karaoke-abc123.netlify.app`
+
+### ใส่ URL ที่ได้ลง config
+
+```js
+// app/config.js
+window.KARAOKE_CONFIG = {
+  phoneBase: 'https://username.github.io/samsung-tv-karaoke/',
+  micGain: 1.0,
+  reverb: 0.18,
+  musicVol: 85,
+};
+```
+
+> ต้องลงท้ายด้วย `/` และควรเป็น URL ของ **โฟลเดอร์ที่มี `index.html`** (ไม่ใช่ `/phone/`)
+> ทางเลือกอื่น: Cloudflare Pages, Vercel, GitLab Pages — static HTTPS ทั้งหมดใช้ได้
+
+---
+
+## ขั้นตอนที่ 2 — build เป็น .wgt
+
+### เตรียมเครื่องมือ (ครั้งเดียว)
+
+1. ติดตั้ง **Tizen Studio** + ติดตั้ง package: *TV Extensions* และ *Certificate Extension*
+2. เปิด **Certificate Manager** → `+` → **Samsung** → สร้าง **Author certificate**
+   (ต้องล็อกอินบัญชี Samsung Developer — ฟรี) → สร้าง **Distributor certificate** (แบบ self)
+   → ตั้งชื่อ profile เช่น `MyTV`
+
+### แพ็ก
+
+```powershell
+npm run check                              # ตรวจไฟล์ + ไอคอน + syntax
+.\scripts\build.ps1 -Profile MyTV          # ได้ dist/tv-karaoke.wgt (เซ็นแล้ว)
+```
+
+ถ้ายังไม่มี `tizen` CLI ใน PATH: เปิดโฟลเดอร์ `app/` ใน Tizen Studio
+→ คลิกขวาโปรเจกต์ → **Build** → **Package**
+
+---
+
+## ขั้นตอนที่ 3 — ติดตั้งลงทีวี
+
+### 3.1 เปิด Developer Mode
+
+1. บนทีวี เปิดแอป **Apps**
+2. กด **`12345`** บนรีโมท → หน้า Developer Mode เปิดขึ้น
+3. เปิดสวิตช์ **Developer mode**
+4. ใส่ **IP ของคอมพิวเตอร์** ที่จะใช้ติดตั้ง
+5. รีบูตทีวี (ปิด-เปิด)
+
+> ต้องอยู่ LAN เดียวกัน และอย่าลืมให้ไฟร์วอลล์ Windows เปิดพอร์ต `26101`
+
+### 3.2 ติดตั้ง
+
+```powershell
+.\scripts\install.ps1 -TvIp 192.168.1.42
+```
+
+หรือใน Tizen Studio: **Device Manager** → `+` ใส่ IP ทีวี → connect
+→ คลิกขวาไฟล์ `.wgt` → **Install**
+
+แอปจะโผล่ในเมนู **Apps** ชื่อ **TV Karaoke**
+
+> **หมายเหตุ:** Developer Mode ต้องเปิดค้างไว้ ถ้าปิด/รีเซ็ตทีวีหรือมี firmware update
+> แอปอาจหาย — ติดตั้งซ้ำได้ทุกเมื่อ
+
+---
+
+## ขั้นตอนที่ 4 — ใช้งาน
+
+1. เปิดแอป **TV Karaoke** บนทีวี → จอจะแสดง **QR + รหัสห้อง 6 หลัก**
+2. มือถือสแกน QR (หรือเปิด URL แล้วกรอกรหัสห้อง)
+3. อนุญาตการใช้ไมโครโฟน → ตั้งชื่อ → กด **เริ่มเป็นไมค์**
+4. แท็บ **คิวเพลง** → วางลิงก์ YouTube (หรือพิมพ์ชื่อเพลงให้ค้นหา) → **เพิ่ม**
+5. ร้องได้เลย — เนื้อเพลงมาจากวิดีโอ YouTube
+
+### ปุ่มบนรีโมท
+
+| ปุ่ม | การทำงาน |
+|---|---|
+| **Enter** | เริ่มเพลงแรก / เล่น-หยุด |
+| **→** | เพลงถัดไป |
+| **←** | เริ่มเพลงใหม่ |
+| **▲ / ▼** | เพิ่ม/ลดเสียงเพลง |
+| **กลับ (Back)** | หยุดเพลง → กลับหน้าแรก / ออกจากแอป |
+| **D** (คีย์บอร์ด) หรือ **Info** | หน้าต่าง Diagnostics |
+
+### หน้า Diagnostics บอกอะไร
+
+`RTCPeerConnection` มีไหม · สถานะ PeerJS · จำนวนไมค์ · สถานะ AudioContext ·
+YouTube โหลดไหม · `phoneBase` ตั้งไว้หรือยัง
+
+---
+
+## ตั้งค่าที่ปรับได้ (`app/config.js`)
+
+| ค่า | ความหมาย | ค่าเริ่มต้น |
+|---|---|---|
+| `phoneBase` | URL หน้าเว็บมือถือ (ต้องลงท้าย `/`) | *ต้องใส่เอง* |
+| `micGain` | ความดังไมค์ (0–2) | `1.0` |
+| `reverb` | ปริมาณรีเวิร์บ (0–1) | `0.18` |
+| `musicVol` | ความดังเพลง YouTube (0–100) | `85` |
+
+> ระหว่างพรีวิวบนคอมพิวเตอร์สามารถใช้ `?phone=https://...` เพื่อ override โดยไม่แก้ไฟล์
+
+---
+
+## ทดสอบ
+
+```powershell
+npm run check      # ตรวจไฟล์, config.xml, ไอคอน, syntax
+npm run signal     # ตรวจว่าต่อ PeerJS cloud ได้
+npm run subpath    # ตรวจว่า phone/ ทำงานเมื่ออยู่ใต้ subpath (แบบ GitHub Pages)
+npm run dev        # เปิด dev-server (ทดสอบในบ้าน)
+npm run e2e        # ทดสอบ end-to-end ด้วย Chrome จริง (ต้องรัน npm run dev ก่อน)
+```
+
+`npm run e2e` จะเปิด Chrome headless 2 หน้า (ทีวี + มือถือ) ใช้ **ไมค์ปลอม** ของ Chrome
+ยิงเสียง 440Hz เข้าไป แล้วตรวจว่า:
+
+- ทีวีเชื่อม signaling + สร้าง QR + แสดงรหัสห้องถูก
+- มือถือเชื่อมต่อและกด "เริ่มเป็นไมค์" ได้
+- **มีเสียงมาถึงทีวีจริง** (วัด RMS จาก analyser)
+- เพลงจากมือถือเข้าคิวที่ทีวี
+- YouTube เล่นในแอปทีวีได้
+- ไม่มี JS exception
+
+ผลล่าสุด: **13/13 ผ่าน** — ภาพอยู่ใน `shots/`
+
+### ภาพหน้าจอจากการทดสอบ
+
+| หน้าจอทีวี (idle) | หน้าจอทีวี (กำลังเล่น) |
+|---|---|
+| ![idle](shots/01-tv-idle.png) | ![playing](shots/05-tv-playing.png) |
+
+| มือถือ (เป็นไมค์) | คิวเพลงบนทีวี |
+|---|---|
+| ![phone](shots/03-phone-mic.png) | ![queue](shots/04-tv-queue.png) |
+
+---
+
+## แก้ปัญหา
+
+### เสียงหวีด (feedback)
+- ให้คนร้องอยู่ห่างทีวี **2–3 เมตร** อย่าหันไมค์เข้าลำโพง
+- ลดเสียงทีวีลง (กด ▼) หรือลด `micGain`
+- เปิด `echoCancellation` ไว้แล้วบนมือถือ (เป็นค่าเริ่มต้น)
+
+### เสียงดีเลย์
+- WebRTC ใน LAN ปกติ ~50–150 ms
+- ถ้าดีเลย์มาก ให้เช็กว่ามือถือไม่ได้ต่อ VPN และอยู่ Wi-Fi 5GHz เดียวกับทีวี
+
+### มือถือหาไม่เจอห้อง (`peer-unavailable`)
+- รหัสห้องต้องตรงกับที่ทีวีแสดง (6 หลัก)
+- ทีวีต้องออนไลน์ (มีอินเทอร์เน็ต) เพราะ signaling อยู่บนคลาวด์
+- ลองปิด-เปิดแอปทีวีใหม่ (PeerJS จะสร้าง peer ใหม่)
+
+### ไมค์ไม่ดัง
+- ดูว่าในหน้า Diagnostics มี `Mics connected: 1` ไหม
+- กดปุ่มใดก็ได้บนรีโมท 1 ครั้ง (ปลดล็อก autoplay ของเสียง)
+- ตรวจว่ามือถือไม่ได้กด **ปิดเสียง** ไว้
+
+### YouTube ไม่เล่น
+- ทีวีต้องต่ออินเทอร์เน็ต (เป็นวิดีโอจาก YouTube โดยตรง)
+- บางเพลงถูกจำกัดการ embed → ขึ้น toast แล้วข้ามไปเพลงถัดไป
+
+### เซ็น .wgt ไม่ผ่าน
+- ต้องสร้าง **Certificate Profile** ใน Tizen Studio ก่อน
+- Author certificate ผูกกับบัญชี Samsung Developer + DUID ของทีวี
+
+### หน้าเว็บมือถือเตือน certificate
+- เกิดเฉพาะตอนใช้ `npm run dev` (self-signed) → กด **Advanced → Proceed**
+- ถ้า host บน Netlify/GitHub Pages จะไม่มีปัญหา
+
+---
+
+## ข้อจำกัดที่ควรรู้
+
+- **ต้องมีอินเทอร์เน็ต** ทั้งทีวีและมือถือ (signaling + YouTube) — แม้เสียงจะวิ่งใน LAN
+- **หน้าเว็บมือถืออยู่บน public URL** — ใครรู้ URL + เดารหัสห้อง 6 หลักได้ ก็เชื่อมเข้ามาเป็นไมค์ได้
+  (เสียงวิ่ง P2P ไม่ผ่าน server แต่ยังเป็นช่องทางรบกวน) ถ้ากังวล:
+  อย่าเผยแพร่ URL, เปลี่ยนรหัสห้องเป็นครั้งคราว (ล้างข้อมูลแอปทีวี) หรือเพิ่ม PIN
+- **PeerJS cloud เป็นบริการสาธารณะ** ถ้าล่มสามารถเปลี่ยนเป็น signaling server ตัวเองได้
+  (แก้ `config` ใน `new Peer(...)`)
+- **1 ห้อง = 1 ทีวี**, รองรับไม่เกิน **8 ไมค์** พร้อมกัน
+- **ลิขสิทธิ์เพลง**: แอปเล่นผ่าน YouTube embed ไม่ได้โฮสต์ไฟล์เพลงเอง
+- **Developer Mode ต้องเปิดค้าง** ไม่งั้นแอปที่ sideload อาจไม่ทำงาน
+
+---
+
+## หมายเหตุการพัฒนา (สำคัญ)
+
+ระหว่างทดสอบเจอ Bug ที่ต้องรู้: **Chrome/Tizen จะให้ `MediaStreamAudioSourceNode`
+ที่เงียบสนิท** ถ้าสตรีมจาก WebRTC ยังไม่ถูก "เล่น" ผ่าน `<audio>` element
+
+ทางแก้ที่ใช้ใน `app/app.js`:
+
+```js
+// 1) ให้ <audio> เล่นก่อน (volume ~0 ไม่ให้เสียงซ้อน)
+const audioEl = document.createElement('audio');
+audioEl.srcObject = stream;
+audioEl.volume = 0.0001;
+document.body.appendChild(audioEl);
+audioEl.play().catch(() => {});
+
+// 2) ค่อยดึงเสียงเข้ากราฟ WebAudio
+const src = audio.ctx.createMediaStreamSource(stream);
+```
+
+ถ้าไม่ทำแบบนี้ analyser จะอ่านได้ `0.0000` ตลอด แม้ `inbound-rtp.bytesReceived`
+จะเพิ่มขึ้นก็ตาม (เสียงมาถึงแล้วแต่ไม่เข้ากราฟ)
+
+---
+
+## ทางเลือกถ้าไม่อยากติดตั้งแอป
+
+- **Stingray Karaoke** (แอป oficial บนทีวี) — ใช้มือถือเป็นไมค์ได้เหมือนกัน
+  ฟรี 6 เดือนแรก แล้วฟรี ~5 เพลง/วัน
+- เปิด `phone/` และ `app/` ผ่านเบราว์เซอร์ทีวี — ใช้ได้แต่ควบคุมด้วยรีโมทลำบาก

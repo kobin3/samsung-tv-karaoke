@@ -1,0 +1,472 @@
+/* ============================================================
+   TV Karaoke — Tizen TV stylesheet (ออกแบบที่ 1920x1080)
+   ============================================================ */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #05050a;
+  color: #f4f5fa;
+  font-family: "SamsungOne", "Samsung One", "Noto Sans Thai", "Sarabun",
+               "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 15% 0%, rgba(139, 92, 246, .22), transparent 55%),
+    radial-gradient(100% 80% at 90% 100%, rgba(255, 77, 157, .18), transparent 55%),
+    #05050a;
+}
+
+/* ---------------- YouTube ---------------- */
+
+#player-layer {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  display: none;
+}
+
+body[data-mode="playing"] #player-layer { display: block; }
+
+#yt {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#yt iframe {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* ---------------- Overlay ---------------- */
+
+.shades {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+}
+
+body[data-mode="playing"] .shades { display: block; }
+
+.shade-top,
+.shade-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 20vh;
+}
+
+.shade-top {
+  top: 0;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, .85), rgba(0, 0, 0, .45) 45%, transparent);
+}
+
+.shade-bottom {
+  bottom: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, .9), rgba(0, 0, 0, .4) 45%, transparent);
+}
+
+#overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  padding: 3.2vh 3.4vw;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 2.5vw;
+  min-height: 7vh;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: .9vw;
+  font-size: 2.1vh;
+  font-weight: 700;
+  letter-spacing: .38em;
+  color: rgba(255, 255, 255, .72);
+  text-transform: uppercase;
+  transition: opacity .3s;
+}
+
+/* ตอนเล่นวิดีโอ ให้ซ่อนแบรนด์ เพราะ YouTube แสดงชื่อคลิปมุมเดียวกัน */
+body[data-mode="playing"] .brand { opacity: 0; }
+
+.brand-dot {
+  width: .9vh;
+  height: .9vh;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #8b5cf6, #ff4d9d);
+  box-shadow: 0 0 1.4vh rgba(255, 77, 157, .9);
+}
+
+.now-title {
+  flex: 1;
+  font-size: 2.4vh;
+  font-weight: 600;
+  color: rgba(255, 255, 255, .55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  transition: opacity .3s;
+}
+
+body[data-mode="playing"] .now-title {
+  font-size: 2.9vh;
+  color: #fff;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, .9);
+}
+
+.mic-chips {
+  display: flex;
+  gap: .8vw;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: .6vw;
+  padding: .8vh 1.2vw;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .12);
+  font-size: 1.6vh;
+  max-width: 22vw;
+  backdrop-filter: blur(10px);
+}
+
+.chip-name {
+  max-width: 11vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #e8eaf2;
+}
+
+.chip-meter {
+  width: 4.2vw;
+  height: .8vh;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .14);
+  overflow: hidden;
+}
+
+.chip-meter > i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #39d98a, #8b5cf6, #ff4d9d);
+  transition: width .08s linear;
+}
+
+/* ---------------- Home ---------------- */
+
+.home {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 40% 60%;
+  gap: 4vw;
+  align-items: center;
+  padding: 1vh 0 6vh;
+}
+
+body[data-mode="playing"] .home { display: none; }
+
+.home-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1.6vh;
+}
+
+.eyebrow {
+  font-size: 1.9vh;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .45);
+}
+
+.qr {
+  background: #fff;
+  padding: 1.6vh;
+  border-radius: 2.4vh;
+  box-shadow: 0 2vh 6vh rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .1);
+  line-height: 0;
+}
+
+.qr svg {
+  width: 26vh;
+  height: 26vh;
+  display: block;
+}
+
+.room {
+  font-size: 2vh;
+  color: rgba(255, 255, 255, .55);
+  letter-spacing: .12em;
+}
+
+.room b {
+  font-size: 4.4vh;
+  letter-spacing: .22em;
+  color: #fff;
+  font-weight: 700;
+  margin-left: .4vw;
+}
+
+.phone-url {
+  font-size: 1.7vh;
+  color: rgba(255, 255, 255, .4);
+  word-break: break-all;
+  max-width: 34vw;
+}
+
+.peer-state {
+  font-size: 1.6vh;
+  padding: .7vh 1.3vw;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .1);
+  color: rgba(255, 255, 255, .6);
+}
+
+.peer-state.ok { color: #39d98a; border-color: rgba(57, 217, 138, .45); background: rgba(57, 217, 138, .1); }
+.peer-state.err { color: #ff7a90; border-color: rgba(255, 122, 144, .45); background: rgba(255, 122, 144, .1); }
+
+/* ---------------- Queue ---------------- */
+
+.home-right {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 62vh;
+}
+
+.queue-head {
+  display: flex;
+  align-items: baseline;
+  gap: 1vw;
+  margin-bottom: 1.6vh;
+}
+
+.queue-head h2 {
+  margin: 0;
+  font-size: 2.6vh;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+
+.queue-count {
+  font-size: 1.8vh;
+  color: rgba(255, 255, 255, .4);
+}
+
+.queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 1vh;
+}
+
+.queue li {
+  display: flex;
+  align-items: center;
+  gap: 1.4vw;
+  padding: 1.5vh 1.6vw;
+  border-radius: 1.6vh;
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .07);
+  animation: slide-in .35s ease both;
+}
+
+.queue li.next {
+  background: linear-gradient(90deg, rgba(139, 92, 246, .28), rgba(255, 77, 157, .12));
+  border-color: rgba(255, 255, 255, .2);
+}
+
+.queue .idx {
+  font-size: 1.7vh;
+  color: rgba(255, 255, 255, .45);
+  min-width: 2.4vw;
+  font-variant-numeric: tabular-nums;
+}
+
+.queue .meta { flex: 1; min-width: 0; }
+
+.queue .song {
+  font-size: 2.1vh;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.queue .by {
+  font-size: 1.5vh;
+  color: rgba(255, 255, 255, .42);
+  margin-top: .4vh;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.queue .dur {
+  font-size: 1.5vh;
+  color: rgba(255, 255, 255, .4);
+  font-variant-numeric: tabular-nums;
+}
+
+.empty {
+  font-size: 2vh;
+  color: rgba(255, 255, 255, .35);
+  padding: 4vh 0;
+  line-height: 2.6;
+}
+
+.empty span { font-size: 1.6vh; color: rgba(255, 255, 255, .24); }
+
+@keyframes slide-in {
+  from { opacity: 0; transform: translateY(1.2vh); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ผู้ใช้ที่ปิดอนิเมชัน (และโหมดทดสอบ) — ไม่ต้องมีอนิเมชัน */
+@media (prefers-reduced-motion: reduce) {
+  .queue li { animation: none; }
+  .fx .emoji { animation: none; opacity: 0; }
+  .chip-meter > i { transition: none; }
+}
+
+/* ---------------- Bottom bar ---------------- */
+
+.bottombar {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2vh;
+}
+
+.progress {
+  height: .5vh;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .12);
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity .3s;
+}
+
+body[data-mode="playing"] .progress { opacity: 1; }
+
+#progress-bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #8b5cf6, #ff4d9d);
+  border-radius: 99px;
+  transition: width .25s linear;
+}
+
+.hints {
+  font-size: 1.6vh;
+  color: rgba(255, 255, 255, .38);
+  text-align: center;
+  letter-spacing: .04em;
+}
+
+body[data-mode="playing"] .hints {
+  color: rgba(255, 255, 255, .55);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, .9);
+}
+
+/* ---------------- Diagnostics ---------------- */
+
+.diag {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: rgba(3, 3, 8, .96);
+  padding: 5vh 4vw;
+  font-family: "Cascadia Mono", "Consolas", monospace;
+  font-size: 1.9vh;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  color: #cfd6e6;
+  overflow: auto;
+}
+
+.hidden { display: none !important; }
+
+/* ---------------- Toast ---------------- */
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 14vh;
+  transform: translate(-50%, 2vh);
+  padding: 1.4vh 2.4vw;
+  border-radius: 99px;
+  background: rgba(20, 20, 30, .92);
+  border: 1px solid rgba(255, 255, 255, .14);
+  font-size: 1.9vh;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s, transform .25s;
+  z-index: 70;
+  max-width: 66vw;
+  text-align: center;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ---------------- FX ---------------- */
+
+.fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 55;
+}
+
+.fx .emoji {
+  position: absolute;
+  bottom: -10vh;
+  font-size: 6vh;
+  animation: float-up 2.6s ease-out forwards;
+  filter: drop-shadow(0 1vh 2vh rgba(0, 0, 0, .5));
+}
+
+@keyframes float-up {
+  0%   { transform: translateY(0) scale(.8); opacity: 0; }
+  12%  { opacity: 1; }
+  100% { transform: translateY(-70vh) scale(1.25); opacity: 0; }
+}

@@ -1,0 +1,48 @@
+# เผยแพร่หน้าเว็บมือถือ (phone/) ขึ้น GitHub Pages
+#
+# วิธีเปิดใช้ (ครั้งเดียว):
+#   repo > Settings > Pages > Build and deployment > Source = "GitHub Actions"
+#
+# URL ที่ได้: https://<username>.github.io/<repo>/
+# เอา URL นี้ไปใส่ app/config.js → phoneBase
+
+name: Deploy phone app to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'phone/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload phone/ as Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: phone
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
