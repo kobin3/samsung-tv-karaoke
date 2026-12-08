@@ -173,6 +173,7 @@
       send({ type: 'hello', name: S.name || defaultName() });
       send({ type: 'request-state' });
       send({ type: 'gate', value: S.sens });
+      send({ type: 'jitter', value: S.jitter });
     });
 
     conn.on('data', handleTvMessage);
@@ -598,7 +599,29 @@
     send({ type: 'gate', value });
   }
 
-  function switchTab(tab) {    document.querySelectorAll('.tab').forEach((el) => {
+  function jitterText(value) {
+    if (value <= 0.06) return 'ต่ำ';
+    if (value >= 0.12) return 'เน็ตช้า';
+    return 'สมดุล';
+  }
+
+  function applyJitter(value) {
+    S.jitter = value;
+    try {
+      localStorage.setItem('karaoke.jitter', String(value));
+    } catch {
+      /* ignore */
+    }
+    document.querySelectorAll('#jitter-seg button').forEach((btn) => {
+      btn.classList.toggle('active', Math.abs(Number(btn.dataset.jitter) - value) < 0.001);
+    });
+    const label = $('#jit-label');
+    if (label) label.textContent = jitterText(value);
+    send({ type: 'jitter', value });
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach((el) => {
       el.classList.toggle('active', el.dataset.tab === tab);
     });
     $('#tab-mic').classList.toggle('hidden', tab !== 'mic');
@@ -663,6 +686,12 @@
       applySens(Number(event.target.value));
     });
 
+    $('#jitter-seg').addEventListener('click', (event) => {
+      const btn = event.target.closest('button[data-jitter]');
+      if (!btn) return;
+      applyJitter(Number(btn.dataset.jitter));
+    });
+
     $('#song-input').addEventListener('keydown', (event) => {
       if (event.key === 'Enter') handleAdd();
     });
@@ -714,6 +743,12 @@
       const label = $('#sens-label');
       if (label) label.textContent = sensText(S.sens);
     }
+
+    document.querySelectorAll('#jitter-seg button').forEach((btn) => {
+      btn.classList.toggle('active', Math.abs(Number(btn.dataset.jitter) - S.jitter) < 0.001);
+    });
+    const jitLabel = $('#jit-label');
+    if (jitLabel) jitLabel.textContent = jitterText(S.jitter);
 
     const secure = window.isSecureContext ||
       location.hostname === 'localhost' ||

@@ -254,9 +254,21 @@ YouTube โหลดไหม · `phoneBase` ตั้งไว้หรือ�
 | **`P2P`** | ผ่าน NAT (srflx) — ยังเป็น P2P แต่ต้องพึ่ง STUN/router |
 | **`RELAY`** | ผ่าน TURN ทางอินเทอร์เน็ต — ช้า ต้องแก้เครือข่าย |
 
-ตัวเลข:
-- `4 ms` = RTT ของคู่ ICE (ไป-กลับ)
-- `~230 ms รวม` = **ประมาณความหน่วงที่ได้ยิน** = RTT/2 + jitter buffer + audio output ของทีวี
+### ตัวเลขแต่ละตัววัดจากอะไร
+
+| ค่า | ดึงจาก WebRTC stats | ความหมาย |
+|---|---|---|
+| `4 ms` (RTT) | `candidate-pair.currentRoundTripTime` | เวลาไป-กลับของแพ็กเก็ต STUN ระหว่างมือถือกับทีวี — **เฉพาะ network** (ทางเดียว ≈ RTT/2) |
+| `buffer 74 ms` | `inbound-rtp.jitterBufferDelay ÷ jitterBufferEmittedCount` | เวลาเฉลี่ยที่แพ็กเก็ตเสียงรอใน jitter buffer ก่อนเล่นออก |
+| `output 155 ms` | `AudioContext.outputLatency` | ความหน่วงของ audio output ฝั่งทีวี/OS (ตัวใหญ่ที่สุดบนทีวี) |
+| `base` | `AudioContext.baseLatency` | ความหน่วงพื้นฐานของ audio graph |
+| `~230 ms รวม` | ผลรวมของทั้งหมด | ประมาณความหน่วงที่ได้ยิน (ยังไม่รวมลมเดินทาง ~3 ms/เมตร) |
+
+**Auto-tune:** แอปลด buffer target ลง 10 ms ทุก ~4 วินาที ตราบใดที่ยังไม่มีเสียงขาด
+(`concealed` ≈ 0%) และเพิ่มกลับ 30 ms ทันทีถ้าเริ่มขาด — ดูค่าปัจจุบันที่ Diagnostics
+
+> Chrome เป็นผู้กำหนด buffer จริง ค่า `jitterBufferTarget` เป็นเพียง **เป้าหมาย/เพดาน**
+> เน็ตดีมาก Chrome อาจใช้ต่ำกว่านั้นเอง (เช่น target 100 แต่ใช้จริง 74)
 
 **วินิจฉัย:**
 - ขึ้น `LAN` + RTT ต่ำ แต่ตัวเลขรวมยังสูง → ส่วนเกินมาจาก **audio pipeline ของทีวี** (เปิด Game Mode, ปิด Adaptive Sound)
