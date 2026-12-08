@@ -97,6 +97,7 @@
     mode: 'idle',
     volume: clamp(Number(CFG.musicVol ?? 85), 0, 100),
     gateDb: Number(CFG.gateDb ?? -42),
+    jitterTarget: clamp(Number(CFG.jitterBuffer ?? 0.1), 0, 0.5),
     diagOpen: false,
     restarting: false,
     calls: new Map(),
@@ -303,7 +304,9 @@
       kinds: receivers.map((r) => (r.track ? r.track.kind : null)),
     };
 
-    const target = clamp(Number(CFG.jitterBuffer ?? 0.05), 0, 0.5);
+    const mic = state.mics.get(peerId);
+    const base = clamp(Number(CFG.jitterBuffer ?? 0.1), 0.03, 0.5);
+    const target = clamp(mic && mic.tune ? mic.tune : base, 0.03, 0.5);
 
     for (const receiver of pc.getReceivers()) {
       if (!receiver.track || receiver.track.kind !== 'audio') continue;
@@ -341,6 +344,10 @@
           `  ↳ buffer ${net.bufferMs == null ? '?' : net.bufferMs} ms` +
             ` · output ${net.outputMs == null ? '?' : net.outputMs} ms` +
             ` · base ${net.baseMs == null ? '?' : net.baseMs} ms`
+        );
+        lines.push(
+          `  ↳ buffer target ${net.tuneTarget == null ? '?' : net.tuneTarget} ms` +
+            ` · concealed ${net.concealedRate == null ? '?' : (net.concealedRate * 100).toFixed(2)}%`
         );
         lines.push(
           `  ↳ ประมาณความหน่วงที่ได้ยิน : ~${net.totalMs == null ? '?' : net.totalMs} ms`
@@ -427,13 +434,42 @@
 
       let bufferMs = null;
       let lost = 0;
+      let concealed = 0;
+      let totalSamples = 0;
+
       stats.forEach((r) => {
         if (r.type !== 'inbound-rtp' || r.kind !== 'audio') return;
         if (r.jitterBufferEmittedCount) {
           bufferMs = Math.round((r.jitterBufferDelay / r.jitterBufferEmittedCount) * 1000);
         }
         lost = r.packetsLost || 0;
+        concealed = r.concealedSamples || 0;
+        totalSamples = r.totalSamplesReceived || 0;
       });
+
+      // ---- auto-tune jitter buffer: เน็ตดีลดลง / มีเสียงขาดเพิ่มขึ้น ----
+      const baseTarget = clamp(Number(CFG.jitterBuffer ?? 0.1), 0.03, 0.5);
+      let tune = mic.tune || baseTarget;
+      let concealedRate = null;
+
+      if (mic.prevSamples && totalSamples > mic.prevSamples.total) {
+        const dConcealed = concealed - mic.prevSamples.concealed;
+        const dTotal = totalSamples - mic.prevSamples.total;
+        concealedRate = dTotal > 0 ? dConcealed / dTotal : 0;
+
+        if (concealedRate > 0.004) {
+          tune = Math.min(0.25, tune + 0.03);
+          mic.cleanTicks = 0;
+        } else {
+          mic.cleanTicks = (mic.cleanTicks || 0) + 1;
+          if (mic.cleanTicks >= 2) {
+            tune = Math.max(0.04, tune - 0.01);
+            mic.cleanTicks = 0;
+          }
+        }
+        mic.tune = tune;
+      }
+      mic.prevSamples = { concealed, total: totalSamples };
 
       // ความหน่วงฝั่งทีวี (audio output ของ Tizen/ระบบปฏิบัติการ)
       const ctx = state.audio && state.audio.ctx;
@@ -460,6 +496,8 @@
         baseMs,
         outputMs,
         totalMs,
+        tuneTarget: Math.round(tune * 1000),
+        concealedRate,
         at: Date.now(),
       };
     }
@@ -857,6 +895,18 @@
         break;
       }
 
+      case 'jitter': {
+        state.jitterTarget = clamp(Number(msg.value), 0, 0.5);
+        for (const peerId of state.calls.keys()) {
+          try {
+            tuneReceiver(peerId);
+          } catch {
+            /* ignore */
+          }
+        }
+        break;
+      }
+
       case 'gate': {
         // 0 = รับไกล (−55 dB) … 100 = ชิดปากมาก (−18 dB)
         const value = clamp(Number(msg.value), 0, 100);
@@ -1220,7 +1270,7 @@
       `Data connections           : ${state.conns.size}`,
       `Mics connected             : ${state.mics.size}`,
       `Mic gain                   : ${Number(CFG.micGain ?? 1).toFixed(2)}`,
-      `Jitter buffer target       : ${Math.round(Number(CFG.jitterBuffer ?? 0.05) * 1000)} ms`,
+      `Jitter buffer target       : ${Math.round(state.jitterTarget * 1000)} ms`,
       `Echo guard                 : ${ECHO_GUARD ? `on (${activeNotches()} notch)` : 'off'}`,
       `Gate threshold             : ${Math.round(state.gateDb)} dB`,
       ...micNetLines(),

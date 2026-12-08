@@ -339,6 +339,30 @@ body {
   margin-top: 2px;
 }
 
+.seg {
+  display: flex;
+  gap: 6px;
+}
+
+.seg button {
+  flex: 1;
+  padding: 11px 6px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid var(--stroke);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.seg button.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-color: transparent;
+  color: #fff;
+}
+
 .tip {
   font-size: 12px;
   line-height: 1.7;

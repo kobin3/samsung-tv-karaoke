@@ -41,6 +41,16 @@
         return 55;
       }
     })(),
+    jitter: (() => {
+      try {
+        const raw = localStorage.getItem('karaoke.jitter');
+        if (raw === null) return 0.05;
+        const saved = Number(raw);
+        return Number.isFinite(saved) && saved >= 0 && saved <= 0.5 ? saved : 0.05;
+      } catch {
+        return 0.05;
+      }
+    })(),
   };
 
   /* ------------------------------------------------------------------ */
@@ -588,8 +598,7 @@
     send({ type: 'gate', value });
   }
 
-  function switchTab(tab) {
-    document.querySelectorAll('.tab').forEach((el) => {
+  function switchTab(tab) {    document.querySelectorAll('.tab').forEach((el) => {
       el.classList.toggle('active', el.dataset.tab === tab);
     });
     $('#tab-mic').classList.toggle('hidden', tab !== 'mic');

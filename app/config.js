@@ -16,7 +16,7 @@ window.KARAOKE_CONFIG = {
   micGain: 1.0,
   reverb: 0.12,
   musicVol: 85,
-  jitterBuffer: 0.1,
+  jitterBuffer: 0.05,
   echoGuard: true,
   gateDb: -42,
 };
