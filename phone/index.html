@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Karaoke Mic</title>
-  <link rel="stylesheet" href="phone.css?v=1.1.0">
+  <link rel="stylesheet" href="phone.css?v=1.1.1">
 </head>
 <body>
 
@@ -46,6 +46,15 @@
       </div>
 
       <input id="name-input" class="name-input" maxlength="20" placeholder="ชื่อนักร้อง">
+
+      <div class="sens">
+        <div class="sens-head">
+          <span>ระยะไมค์</span>
+          <span id="sens-label">ปกติ</span>
+        </div>
+        <input id="sens" class="sens-range" type="range" min="0" max="100" value="55">
+        <div class="sens-scale"><span>รับไกล</span><span>ชิดปาก</span></div>
+      </div>
 
       <div class="mic-actions">
         <button id="start-btn" class="btn primary big">เริ่มเป็นไมค์</button>
@@ -93,8 +102,8 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="version.js?v=1.1.0"></script>
+  <script src="version.js?v=1.1.1"></script>
   <script src="vendor/peerjs.min.js"></script>
-  <script src="phone.js?v=1.1.0"></script>
+  <script src="phone.js?v=1.1.1"></script>
 </body>
 </html>

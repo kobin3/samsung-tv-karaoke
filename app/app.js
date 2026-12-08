@@ -96,6 +96,7 @@
     audio: null,
     mode: 'idle',
     volume: clamp(Number(CFG.musicVol ?? 85), 0, 100),
+    gateDb: Number(CFG.gateDb ?? -42),
     diagOpen: false,
     restarting: false,
     calls: new Map(),
@@ -353,21 +354,31 @@
 
     const notch = makeNotchBank(audio.ctx);
 
+    // ประตูเสียง (proximity gate): รับเฉพาะเสียงที่ดังพอ = คนที่อยู่ใกล้ไมค์
+    const gate = audio.ctx.createGain();
+    gate.gain.value = 1;
+
     const send = audio.ctx.createGain();
     send.gain.value = 1;
 
     src.connect(highpass);
     highpass.connect(notch.input);
-    notch.output.connect(gain);
+    notch.output.connect(gate);
+    gate.connect(gain);
     gain.connect(audio.master);
     gain.connect(send);
     send.connect(audio.convolver);
-    gain.connect(analyser);
+    // วัดระดับก่อนเกต เพื่อให้มิเตอร์/ตัวตัดเสียงยังทำงานตอนเกตปิด
+    notch.output.connect(analyser);
 
     state.mics.set(peerId, {
       src,
       highpass,
       gain,
+      gate,
+      gateDb: Number(CFG.gateDb ?? -42),
+      gateOn: true,
+      gateUntil: 0,
       analyser,
       bins,
       notch,
@@ -415,6 +426,7 @@
       mic.highpass.disconnect();
       mic.gain.disconnect();
       mic.send.disconnect();
+      if (mic.gate) mic.gate.disconnect();
       if (mic.notch) {
         mic.notch.input.disconnect();
         mic.notch.output.disconnect();
@@ -699,6 +711,16 @@
         break;
       }
 
+      case 'gate': {
+        // 0 = รับไกล (−55 dB) … 100 = ชิดปาก (−25 dB)
+        const value = clamp(Number(msg.value), 0, 100);
+        const threshold = -55 + value * 0.3;
+        state.gateDb = threshold;
+        const mic = state.mics.get(conn.peer);
+        if (mic) mic.gateDb = threshold;
+        break;
+      }
+
       default:
         break;
     }
@@ -978,14 +1000,34 @@
   }
 
   function levelLoop() {
+    const now = performance.now();
+
     for (const mic of state.mics.values()) {
-      if (!mic.analyser || !mic.el) continue;
+      if (!mic.analyser) continue;
+
       const buffer = new Float32Array(mic.analyser.fftSize);
       mic.analyser.getFloatTimeDomainData(buffer);
       let sum = 0;
       for (let i = 0; i < buffer.length; i += 1) sum += buffer[i] * buffer[i];
       const rms = Math.sqrt(sum / buffer.length);
-      mic.el.style.width = `${Math.min(100, rms * 420).toFixed(1)}%`;
+
+      if (mic.el) mic.el.style.width = `${Math.min(100, rms * 420).toFixed(1)}%`;
+
+      // proximity gate — เปิดเฉพาะเมื่อมีเสียงดังพอ (คนใกล้ไมค์)
+      if (mic.gate) {
+        const db = 20 * Math.log10(rms + 1e-9);
+        if (db > mic.gateDb + 4) mic.gateUntil = now + 220;
+        const shouldOpen = db > mic.gateDb - 2 || now < mic.gateUntil;
+
+        if (shouldOpen !== mic.gateOn) {
+          mic.gateOn = shouldOpen;
+          mic.gate.gain.setTargetAtTime(
+            shouldOpen ? 1 : 0.00005,
+            mic.ctx.currentTime,
+            shouldOpen ? 0.006 : 0.035
+          );
+        }
+      }
     }
     requestAnimationFrame(levelLoop);
   }
@@ -1034,6 +1076,7 @@
       `Mic gain                   : ${Number(CFG.micGain ?? 1).toFixed(2)}`,
       `Jitter buffer target       : ${Math.round(Number(CFG.jitterBuffer ?? 0.05) * 1000)} ms`,
       `Echo guard                 : ${ECHO_GUARD ? `on (${activeNotches()} notch)` : 'off'}`,
+      `Gate threshold             : ${Math.round(state.gateDb)} dB`,
       `AudioContext               : ${state.audio ? state.audio.ctx.state : 'not created'}`,
       '',
       `YouTube API                : ${window.YT && window.YT.Player ? 'loaded' : 'not loaded'}`,

@@ -31,6 +31,16 @@
     wakeLock: null,
     rc: null,
     meter: null,
+    sens: (() => {
+      try {
+        const raw = localStorage.getItem('karaoke.sens');
+        if (raw === null) return 55;
+        const saved = Number(raw);
+        return Number.isFinite(saved) && saved >= 0 && saved <= 100 ? saved : 55;
+      } catch {
+        return 55;
+      }
+    })(),
   };
 
   /* ------------------------------------------------------------------ */
@@ -152,6 +162,7 @@
       status('ok', 'เชื่อมต่อทีวีแล้ว');
       send({ type: 'hello', name: S.name || defaultName() });
       send({ type: 'request-state' });
+      send({ type: 'gate', value: S.sens });
     });
 
     conn.on('data', handleTvMessage);
@@ -234,7 +245,8 @@
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
-          autoGainControl: true,
+          // ปิด AGC: ถ้าเปิด มือถือจะดึงเสียงทีวีที่อยู่ไกลให้ดังขึ้น (ต้นเหตุ echo)
+          autoGainControl: false,
           channelCount: 1,
         },
         video: false,
@@ -558,6 +570,24 @@
     renderResults(items);
   }
 
+  function sensText(value) {
+    if (value < 30) return 'รับไกล';
+    if (value < 70) return 'ปกติ';
+    return 'ชิดปาก';
+  }
+
+  function applySens(value) {
+    S.sens = value;
+    const label = $('#sens-label');
+    if (label) label.textContent = sensText(value);
+    try {
+      localStorage.setItem('karaoke.sens', String(value));
+    } catch {
+      /* ignore */
+    }
+    send({ type: 'gate', value });
+  }
+
   function switchTab(tab) {
     document.querySelectorAll('.tab').forEach((el) => {
       el.classList.toggle('active', el.dataset.tab === tab);
@@ -620,6 +650,10 @@
     $('#mute-btn').addEventListener('click', toggleMute);
     $('#add-btn').addEventListener('click', handleAdd);
 
+    $('#sens').addEventListener('input', (event) => {
+      applySens(Number(event.target.value));
+    });
+
     $('#song-input').addEventListener('keydown', (event) => {
       if (event.key === 'Enter') handleAdd();
     });
@@ -664,6 +698,13 @@
     const room = (params.get('room') || '').trim();
 
     if (S.name) $('#name-input').value = S.name;
+
+    const sensEl = $('#sens');
+    if (sensEl) {
+      sensEl.value = String(S.sens);
+      const label = $('#sens-label');
+      if (label) label.textContent = sensText(S.sens);
+    }
 
     const secure = window.isSecureContext ||
       location.hostname === 'localhost' ||

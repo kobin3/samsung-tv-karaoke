@@ -264,17 +264,18 @@ async function main() {
         appSet: window.__KARAOKE.state.jitterSet,
         appError: window.__KARAOKE.state.jitterError || null,
         appDebug: window.__KARAOKE.state.jitterDebug || null,
+        expected: Number(window.KARAOKE_CONFIG && window.KARAOKE_CONFIG.jitterBuffer),
       };
     })()`);
 
     record(
-      'แอปตั้ง jitter buffer ต่ำ (แก้ดีเลย์)',
+      'แอปตั้ง jitter buffer ตาม config',
       !jitterInfo.error &&
-        (jitterInfo.appSet === 0.05 ||
-          (typeof jitterInfo.before === 'number' && jitterInfo.before <= 0.06)),
+        typeof jitterInfo.appSet === 'number' &&
+        Math.abs(jitterInfo.appSet - jitterInfo.expected) < 0.005,
       JSON.stringify({
+        expected: jitterInfo.expected,
         applied: jitterInfo.appSet,
-        live: jitterInfo.before,
         error: jitterInfo.appError,
       })
     );
