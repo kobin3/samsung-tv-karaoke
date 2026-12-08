@@ -280,6 +280,29 @@ async function main() {
       })
     );
 
+    const link = await tv
+      .waitFor(
+        `(() => {
+          const mic = window.__KARAOKE.state.mics.values().next().value;
+          if (!mic || !mic.net) return null;
+          return {
+            type: mic.net.type,
+            rtt: mic.net.rttMs,
+            buffer: mic.net.bufferMs,
+            local: mic.net.local,
+            remote: mic.net.remote,
+          };
+        })()`,
+        { timeout: 20000 }
+      )
+      .catch(() => null);
+
+    record(
+      'อ่านเส้นทาง/ดีเลย์ได้ (host = LAN ตรง)',
+      Boolean(link) && ['host', 'srflx', 'prflx', 'relay'].includes(link.type),
+      JSON.stringify(link)
+    );
+
     await tv.screenshot(path.join(SHOTS, '02-tv-with-mic.png'));
     await phone.screenshot(path.join(SHOTS, '03-phone-mic.png'));
 

@@ -321,6 +321,113 @@
     }
   }
 
+  /* ---------------- Link stats (latency / path) ---------------- */
+
+  const CANDIDATE_LABEL = { host: 'LAN', srflx: 'P2P', prflx: 'P2P', relay: 'RELAY' };
+
+  function micNetLines() {
+    const lines = [];
+    let index = 1;
+    for (const mic of state.mics.values()) {
+      const net = mic.net;
+      if (!net) {
+        lines.push(`Link (mic ${index})              : กำลังวัด…`);
+      } else {
+        lines.push(
+          `Link (mic ${index})              : ${net.type} ${net.local || '?'} → ${net.remote || '?'}` +
+            ` · RTT ${net.rttMs == null ? '?' : net.rttMs} ms · buf ${net.bufferMs == null ? '?' : net.bufferMs} ms`
+        );
+      }
+      index += 1;
+    }
+    if (!lines.length) lines.push('Link                        : ไม่มีไมค์');
+    return lines;
+  }
+
+  function renderLinkBadge() {
+    const el = $('#link-badge');
+    if (!el) return;
+
+    let worst = null;
+    for (const mic of state.mics.values()) {
+      if (!mic.net) continue;
+      const score = (mic.net.type === 'relay' ? 1000 : 0) + (mic.net.rttMs || 0);
+      if (!worst || score > worst.score) worst = { ...mic.net, score };
+    }
+
+    if (!worst) {
+      el.classList.add('hidden');
+      return;
+    }
+
+    const label = CANDIDATE_LABEL[worst.type] || String(worst.type).toUpperCase();
+    const parts = [label];
+    if (typeof worst.rttMs === 'number') parts.push(`${worst.rttMs} ms`);
+    if (typeof worst.bufferMs === 'number') parts.push(`buf ${worst.bufferMs}`);
+
+    el.textContent = parts.join(' · ');
+    el.classList.remove('hidden', 'good', 'warn', 'bad');
+
+    if (worst.type === 'relay' || (worst.rttMs || 0) > 120) el.classList.add('bad');
+    else if (worst.type !== 'host' || (worst.rttMs || 0) > 40) el.classList.add('warn');
+    else el.classList.add('good');
+  }
+
+  async function pollLinkStats() {
+    for (const [peerId, call] of state.calls) {
+      const pc = call && call.peerConnection;
+      const mic = state.mics.get(peerId);
+      if (!pc || !mic) continue;
+
+      let stats;
+      try {
+        stats = await pc.getStats();
+      } catch {
+        continue;
+      }
+
+      const byId = new Map();
+      stats.forEach((r) => byId.set(r.id, r));
+
+      let pair = null;
+      stats.forEach((r) => {
+        if (r.type !== 'candidate-pair') return;
+        if (r.nominated) pair = r;
+        else if (!pair && (r.selected || r.state === 'succeeded')) pair = r;
+      });
+
+      let type = 'unknown';
+      let local = '';
+      let remote = '';
+      let rttMs = null;
+
+      if (pair) {
+        const l = byId.get(pair.localCandidateId);
+        const r = byId.get(pair.remoteCandidateId);
+        type = (l && l.candidateType) || 'unknown';
+        local = (l && (l.address || l.ip)) || '';
+        remote = (r && (r.address || r.ip)) || '';
+        if (typeof pair.currentRoundTripTime === 'number') {
+          rttMs = Math.round(pair.currentRoundTripTime * 1000);
+        }
+      }
+
+      let bufferMs = null;
+      let lost = 0;
+      stats.forEach((r) => {
+        if (r.type !== 'inbound-rtp' || r.kind !== 'audio') return;
+        if (r.jitterBufferEmittedCount) {
+          bufferMs = Math.round((r.jitterBufferDelay / r.jitterBufferEmittedCount) * 1000);
+        }
+        lost = r.packetsLost || 0;
+      });
+
+      mic.net = { type, local, remote, rttMs, bufferMs, lost, at: Date.now() };
+    }
+
+    renderLinkBadge();
+  }
+
   function addMic(peerId, stream) {
     const audio = ensureAudio();
     if (!audio) return;
@@ -712,9 +819,9 @@
       }
 
       case 'gate': {
-        // 0 = รับไกล (−55 dB) … 100 = ชิดปาก (−25 dB)
+        // 0 = รับไกล (−55 dB) … 100 = ชิดปากมาก (−18 dB)
         const value = clamp(Number(msg.value), 0, 100);
-        const threshold = -55 + value * 0.3;
+        const threshold = -55 + value * 0.37;
         state.gateDb = threshold;
         const mic = state.mics.get(conn.peer);
         if (mic) mic.gateDb = threshold;
@@ -1016,7 +1123,7 @@
       // proximity gate — เปิดเฉพาะเมื่อมีเสียงดังพอ (คนใกล้ไมค์)
       if (mic.gate) {
         const db = 20 * Math.log10(rms + 1e-9);
-        if (db > mic.gateDb + 4) mic.gateUntil = now + 220;
+        if (db > mic.gateDb + 4) mic.gateUntil = now + 160;
         const shouldOpen = db > mic.gateDb - 2 || now < mic.gateUntil;
 
         if (shouldOpen !== mic.gateOn) {
@@ -1077,6 +1184,7 @@
       `Jitter buffer target       : ${Math.round(Number(CFG.jitterBuffer ?? 0.05) * 1000)} ms`,
       `Echo guard                 : ${ECHO_GUARD ? `on (${activeNotches()} notch)` : 'off'}`,
       `Gate threshold             : ${Math.round(state.gateDb)} dB`,
+      ...micNetLines(),
       `AudioContext               : ${state.audio ? state.audio.ctx.state : 'not created'}`,
       '',
       `YouTube API                : ${window.YT && window.YT.Player ? 'loaded' : 'not loaded'}`,
@@ -1244,6 +1352,9 @@
         }
       }
     }, 250);
+
+    // วัดเส้นทาง/ดีเลย์ทุก 2 วินาที
+    setInterval(pollLinkStats, 2000);
 
     document.addEventListener('keydown', onKeyDown);
 

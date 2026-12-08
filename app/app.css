@@ -138,6 +138,37 @@ body[data-mode="playing"] .now-title {
   text-shadow: 0 2px 18px rgba(0, 0, 0, .9);
 }
 
+/* ---------------- Link badge (latency) ---------------- */
+
+.link-badge {
+  font-size: 1.6vh;
+  padding: .7vh 1.2vw;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .12);
+  color: rgba(255, 255, 255, .72);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.link-badge.good {
+  color: #39d98a;
+  border-color: rgba(57, 217, 138, .45);
+  background: rgba(57, 217, 138, .1);
+}
+
+.link-badge.warn {
+  color: #ffc857;
+  border-color: rgba(255, 200, 87, .45);
+  background: rgba(255, 200, 87, .1);
+}
+
+.link-badge.bad {
+  color: #ff6b81;
+  border-color: rgba(255, 107, 129, .45);
+  background: rgba(255, 107, 129, .1);
+}
+
 .mic-chips {
   display: flex;
   gap: .8vw;
