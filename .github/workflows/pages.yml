@@ -1,18 +1,20 @@
-# เผยแพร่หน้าเว็บมือถือ (phone/) ขึ้น GitHub Pages
+# Deploy to GitHub Pages
 #
-# วิธีเปิดใช้ (ครั้งเดียว):
-#   repo > Settings > Pages > Build and deployment > Source = "GitHub Actions"
+# Publishes:
+#   /      -> phone/   (mobile mic + queue)
+#   /tv/   -> app/     (TV app, can be opened in the TV browser without signing)
 #
-# URL ที่ได้: https://<username>.github.io/<repo>/
-# เอา URL นี้ไปใส่ app/config.js → phoneBase
+# Enable once: repo > Settings > Pages > Source = "GitHub Actions"
 
-name: Deploy phone app to GitHub Pages
+name: Deploy to GitHub Pages
 
 on:
   push:
     branches: [main]
     paths:
       - 'phone/**'
+      - 'app/**'
+      - 'scripts/build-pages.js'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -36,13 +38,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build pages artifact
+        run: node scripts/build-pages.js
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload phone/ as Pages artifact
+      - name: Upload artifact
         uses: actions/upload-pages-artifact@v4
         with:
-          path: phone
+          path: dist/pages
 
       - name: Deploy
         id: deployment

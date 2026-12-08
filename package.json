@@ -8,6 +8,7 @@
     "check": "node test/check.js",
     "signal": "node test/signaling.js",
     "subpath": "node test/subpath.js",
+    "live": "node test/live.js",
     "e2e": "node test/e2e.js",
     "pack": "powershell -ExecutionPolicy Bypass -File scripts/build.ps1",
     "icon": "python scripts/make-icon.py"

@@ -8,7 +8,7 @@
  * musicVol  : ความดังเพลง YouTube เริ่มต้น (0 - 100)
  */
 window.KARAOKE_CONFIG = {
-  phoneBase: 'https://YOUR-KARAOKE-PHONE.netlify.app/',
+  phoneBase: 'https://kobin3.github.io/samsung-tv-karaoke/',
   micGain: 1.0,
   reverb: 0.18,
   musicVol: 85,

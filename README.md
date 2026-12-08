@@ -1,5 +1,8 @@
 # TV Karaoke — แอปคาราโอเกะบน Samsung Tizen TV
 
+> หน้าเว็บมือถือ (deploy แล้ว): **https://kobin3.github.io/samsung-tv-karaoke/**
+> — ใช้ URL นี้เป็น `phoneBase` ใน `app/config.js`
+
 คาราโอเกะที่ **ติดตั้งเป็นแอปอยู่ในทีวี** (ไม่ต้องมีคอมต่อ HDMI)
 **มือถือเป็นไมค์** ผ่าน Wi-Fi บ้านเดียวกัน — เสียงวิ่ง P2P ระหว่างมือถือกับทีวี
 
@@ -205,6 +208,7 @@ YouTube โหลดไหม · `phoneBase` ตั้งไว้หรือ�
 npm run check      # ตรวจไฟล์, config.xml, ไอคอน, syntax
 npm run signal     # ตรวจว่าต่อ PeerJS cloud ได้
 npm run subpath    # ตรวจว่า phone/ ทำงานเมื่ออยู่ใต้ subpath (แบบ GitHub Pages)
+npm run live <url> # ตรวจหน้าเว็บที่ deploy จริงแล้ว
 npm run dev        # เปิด dev-server (ทดสอบในบ้าน)
 npm run e2e        # ทดสอบ end-to-end ด้วย Chrome จริง (ต้องรัน npm run dev ก่อน)
 ```
