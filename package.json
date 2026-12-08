@@ -12,7 +12,6 @@
     "test:pages": "node test/pages.js",
     "test:live-tv": "node test/live-tv.js https://kobin3.github.io/samsung-tv-karaoke/tv/",
     "live": "node test/live.js",
-    "tv": "node test/tv-web.js",
     "e2e": "node test/e2e.js",
     "pack": "powershell -ExecutionPolicy Bypass -File scripts/build.ps1",
     "icon": "python scripts/make-icon.py"
