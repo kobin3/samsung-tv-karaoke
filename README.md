@@ -361,6 +361,10 @@ npm run e2e         # ทดสอบ end-to-end ด้วย Chrome จริ�
 - เกิดเฉพาะตอนใช้ `npm run dev` (self-signed) → กด **Advanced → Proceed**
 - ถ้า host บน Netlify/GitHub Pages จะไม่มีปัญหา
 
+### GitHub Actions ขึ้น "No artifacts named github-pages"
+เป็น race ของ artifact API (ไม่ใช่โค้ดผิด) — ใน Actions กด **Re-run failed jobs**
+หรือ `gh run rerun <run-id> --failed` (workflow มี sleep 6 วิกันไว้แล้ว แต่ยังเกิดได้นาน ๆ ครั้ง)
+
 ---
 
 ## ข้อจำกัดที่ควรรู้

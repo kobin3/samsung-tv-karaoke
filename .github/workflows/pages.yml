@@ -54,6 +54,9 @@ jobs:
         with:
           path: dist/pages
 
+      - name: Give the artifact API a moment (known race)
+        run: sleep 6
+
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
