@@ -363,6 +363,18 @@ body {
   color: #fff;
 }
 
+.ll {
+  margin-top: 10px;
+  padding: 12px;
+  font-size: 13px;
+}
+
+.ll.on {
+  background: rgba(255, 77, 157, .18);
+  border-color: rgba(255, 77, 157, .5);
+  color: #ffd0e2;
+}
+
 .tip {
   font-size: 12px;
   line-height: 1.7;

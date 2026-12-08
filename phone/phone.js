@@ -88,6 +88,13 @@
         return 0.05;
       }
     })(),
+    lowLatency: (() => {
+      try {
+        return localStorage.getItem('karaoke.lowlat') === '1';
+      } catch {
+        return false;
+      }
+    })(),
   };
 
   /* ------------------------------------------------------------------ */
@@ -289,16 +296,7 @@
     btn.textContent = 'กำลังเปิดไมค์…';
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          // ปิด AGC: ถ้าเปิด มือถือจะดึงเสียงทีวีที่อยู่ไกลให้ดังขึ้น (ต้นเหตุ echo)
-          autoGainControl: false,
-          channelCount: 1,
-        },
-        video: false,
-      });
+      const stream = await navigator.mediaDevices.getUserMedia(micConstraints());
 
       S.stream = stream;
 
@@ -657,6 +655,79 @@
     send({ type: 'jitter', value: next });
   }
 
+  function micConstraints() {
+    const low = S.lowLatency;
+    return {
+      audio: {
+        // โหมดหน่วงต่ำ: ปิด AEC/NS (ประหยัด ~10-25 ms แต่ echo จะมากขึ้น)
+        echoCancellation: !low,
+        noiseSuppression: !low,
+        // ปิด AGC เสมอ: ไม่งั้นมือถือจะดึงเสียงทีวีที่อยู่ไกลให้ดังขึ้น
+        autoGainControl: false,
+        channelCount: 1,
+      },
+      video: false,
+    };
+  }
+
+  function renderLowLatency() {
+    const btn = $('#lowlat');
+    if (!btn) return;
+    btn.classList.toggle('on', S.lowLatency);
+    btn.textContent = S.lowLatency ? 'โหมดหน่วงต่ำ: เปิด' : 'โหมดหน่วงต่ำ: ปิด';
+  }
+
+  async function toggleLowLatency() {
+    S.lowLatency = !S.lowLatency;
+
+    try {
+      localStorage.setItem('karaoke.lowlat', S.lowLatency ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+    renderLowLatency();
+
+    if (!S.stream) {
+      toast(S.lowLatency ? 'จะใช้โหมดหน่วงต่ำเมื่อเริ่มไมค์' : 'ปิดโหมดหน่วงต่ำแล้ว');
+      return;
+    }
+
+    try {
+      const next = await navigator.mediaDevices.getUserMedia(micConstraints());
+      const track = next.getAudioTracks()[0];
+
+      const sender =
+        S.call && S.call.peerConnection
+          ? S.call.peerConnection.getSenders().find((s) => s.track && s.track.kind === 'audio')
+          : null;
+
+      if (sender) await sender.replaceTrack(track);
+
+      S.stream.getTracks().forEach((t) => t.stop());
+      S.stream = next;
+      if (S.muted) track.enabled = false;
+
+      if (S.meter) {
+        try {
+          S.meter.src.disconnect();
+          S.meter.ctx.close();
+        } catch {
+          /* ignore */
+        }
+      }
+      attachMeter(next);
+
+      toast(
+        S.lowLatency
+          ? 'เปิดโหมดหน่วงต่ำ (เสียงอาจมี noise/echo มากขึ้น)'
+          : 'กลับโหมดปกติแล้ว'
+      );
+    } catch (err) {
+      console.error(err);
+      toast('สลับโหมดไม่สำเร็จ');
+    }
+  }
+
   function switchTab(tab) {
     document.querySelectorAll('.tab').forEach((el) => {
       el.classList.toggle('active', el.dataset.tab === tab);
@@ -717,6 +788,7 @@
 
     $('#start-btn').addEventListener('click', startMic);
     $('#mute-btn').addEventListener('click', toggleMute);
+    $('#lowlat').addEventListener('click', toggleLowLatency);
     $('#add-btn').addEventListener('click', handleAdd);
 
     $('#sens').addEventListener('input', (event) => {
@@ -783,6 +855,8 @@
     if (jitSlider) jitSlider.value = String(S.jitter);
     const jitLabel = $('#jit-label');
     if (jitLabel) jitLabel.textContent = `${Math.round(S.jitter * 1000)} ms`;
+
+    renderLowLatency();
 
     const secure = window.isSecureContext ||
       location.hostname === 'localhost' ||
