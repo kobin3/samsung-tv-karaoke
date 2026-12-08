@@ -237,6 +237,48 @@ async function main() {
 
     record('มีสัญญาณเสียงจากมือถือมาถึงทีวี', rms > 0.001, `rms=${Number(rms).toFixed(4)}`);
 
+    // ให้แท็บทีวีเป็น foreground เพื่อไม่ให้ timer ถูก throttle (พฤติกรรมของ Chrome)
+    await tv.send('Page.bringToFront');
+    await sleep(700);
+
+    const jitterInfo = await tv.evaluate(`(() => {
+      const call = window.__KARAOKE.state.calls.values().next().value;
+      if (!call || !call.peerConnection) return { error: 'no peerConnection' };
+      const pc = call.peerConnection;
+      const receivers = pc.getReceivers();
+      const receiver = receivers.find((r) => r.track && r.track.kind === 'audio');
+      if (!receiver) return { error: 'no audio receiver', receivers: receivers.length };
+      const before = receiver.jitterBufferTarget;
+      let setError = null;
+      try {
+        receiver.jitterBufferTarget = 0.03;
+      } catch (err) {
+        setError = String(err);
+      }
+      return {
+        inOperator: 'jitterBufferTarget' in receiver,
+        before,
+        after: receiver.jitterBufferTarget,
+        playoutHint: 'playoutDelayHint' in receiver,
+        setError,
+        appSet: window.__KARAOKE.state.jitterSet,
+        appError: window.__KARAOKE.state.jitterError || null,
+        appDebug: window.__KARAOKE.state.jitterDebug || null,
+      };
+    })()`);
+
+    record(
+      'แอปตั้ง jitter buffer ต่ำ (แก้ดีเลย์)',
+      !jitterInfo.error &&
+        (jitterInfo.appSet === 0.05 ||
+          (typeof jitterInfo.before === 'number' && jitterInfo.before <= 0.06)),
+      JSON.stringify({
+        applied: jitterInfo.appSet,
+        live: jitterInfo.before,
+        error: jitterInfo.appError,
+      })
+    );
+
     await tv.screenshot(path.join(SHOTS, '02-tv-with-mic.png'));
     await phone.screenshot(path.join(SHOTS, '03-phone-mic.png'));
 

@@ -157,6 +157,168 @@
     return state.audio;
   }
 
+  /* ---------------- Echo / feedback guard ---------------- */
+
+  const ECHO_GUARD = CFG.echoGuard !== false;
+  const NOTCH_COUNT = 6;
+
+  /**
+   * ธนาคารตัวกรองแบบแคบ (peaking) ใช้ตัดความถี่ที่กำลังหวีด
+   * ทำงานเหมือน feedback suppressor ในเครื่องคาราโอเกะ
+   */
+  function makeNotchBank(ctx) {
+    const filters = [];
+    for (let i = 0; i < NOTCH_COUNT; i += 1) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'peaking';
+      filter.frequency.value = 1000;
+      filter.Q.value = 18;
+      filter.gain.value = 0;
+      filter.__freq = 0;
+      filter.__until = 0;
+      if (i > 0) filters[i - 1].connect(filter);
+      filters.push(filter);
+    }
+    return {
+      filters,
+      input: filters[0],
+      output: filters[filters.length - 1],
+      candidate: null,
+    };
+  }
+
+  function assignNotch(bank, freq, ctx) {
+    const now = performance.now();
+    let target = bank.filters.find((f) => f.gain.value > -1);
+    if (!target) {
+      target = bank.filters.reduce((a, b) => (a.__until <= b.__until ? a : b));
+    }
+    target.frequency.setTargetAtTime(freq, ctx.currentTime, 0.02);
+    target.Q.value = 18;
+    target.gain.setTargetAtTime(-16, ctx.currentTime, 0.05);
+    target.__freq = freq;
+    target.__until = now + 9000;
+  }
+
+  function releaseNotches(bank, ctx) {
+    const now = performance.now();
+    for (const filter of bank.filters) {
+      if (!filter.__until || now <= filter.__until) continue;
+      filter.gain.setTargetAtTime(0, ctx.currentTime, 0.5);
+      if (filter.gain.value > -1) {
+        filter.__freq = 0;
+        filter.__until = 0;
+        filter.gain.value = 0;
+      }
+    }
+  }
+
+  /** ตรวจว่ามีเสียงหวีด (peak แคบและดังผิดปกติ) แล้วตัดด้วย notch */
+  function suppressHowl(mic) {
+    if (!ECHO_GUARD || !mic.notch || !mic.bins) return;
+
+    const { analyser, bins, notch, ctx } = mic;
+    analyser.getFloatFrequencyData(bins);
+
+    const binHz = ctx.sampleRate / 2 / bins.length;
+    const from = Math.max(1, Math.floor(150 / binHz));
+    const to = Math.min(bins.length - 4, Math.floor(8000 / binHz));
+
+    let bestValue = -Infinity;
+    let bestIndex = -1;
+    for (let i = from; i < to; i += 1) {
+      if (bins[i] > bestValue) {
+        bestValue = bins[i];
+        bestIndex = i;
+      }
+    }
+
+    let howlFreq = 0;
+    if (bestIndex > 0 && bestValue > -42) {
+      const left = Math.max(
+        bins[bestIndex - 3] || -120,
+        bins[bestIndex - 2] || -120,
+        bins[bestIndex - 1] || -120
+      );
+      const right = Math.max(
+        bins[bestIndex + 1] || -120,
+        bins[bestIndex + 2] || -120,
+        bins[bestIndex + 3] || -120
+      );
+      if (bestValue - Math.max(left, right) > 9) {
+        howlFreq = bestIndex * binHz;
+      }
+    }
+
+    const now = performance.now();
+
+    if (howlFreq) {
+      const cand = notch.candidate;
+      if (cand && Math.abs(cand.freq - howlFreq) < 80 && now - cand.at < 1600) {
+        cand.freq = (cand.freq + howlFreq) / 2;
+        cand.count += 1;
+        cand.at = now;
+      } else {
+        notch.candidate = { freq: howlFreq, count: 1, at: now };
+      }
+
+      if (notch.candidate && notch.candidate.count >= 3) {
+        assignNotch(notch, notch.candidate.freq, ctx);
+        notch.candidate = null;
+      }
+    }
+
+    releaseNotches(notch, ctx);
+  }
+
+  function activeNotches() {
+    let count = 0;
+    for (const mic of state.mics.values()) {
+      if (!mic.notch) continue;
+      for (const filter of mic.notch.filters) {
+        if (filter.gain.value < -1) count += 1;
+      }
+    }
+    return count;
+  }
+
+  /**
+   * ลด jitter buffer ของ WebRTC → ลดดีเลย์
+   * (Chrome 111+ / Tizen web engine M120 รองรับ)
+   */
+  function tuneReceiver(peerId) {
+    const call = state.calls.get(peerId);
+    const pc = call && call.peerConnection;
+    if (!pc || typeof pc.getReceivers !== 'function') {
+      state.jitterDebug = { at: Date.now(), reason: 'no pc', hasCall: Boolean(call) };
+      return;
+    }
+
+    const receivers = pc.getReceivers();
+    state.jitterDebug = {
+      at: Date.now(),
+      receivers: receivers.length,
+      kinds: receivers.map((r) => (r.track ? r.track.kind : null)),
+    };
+
+    const target = clamp(Number(CFG.jitterBuffer ?? 0.05), 0, 0.5);
+
+    for (const receiver of pc.getReceivers()) {
+      if (!receiver.track || receiver.track.kind !== 'audio') continue;
+      if (receiver.jitterBufferTarget === target) {
+        state.jitterSet = target;
+        continue;
+      }
+      try {
+        // ห้ามตั้ง playoutDelayHint หลังตัวนี้ เพราะจะรีเซ็ตกลับเป็นอัตโนมัติ
+        receiver.jitterBufferTarget = target;
+        state.jitterSet = target;
+      } catch (err) {
+        state.jitterError = String(err && err.message ? err.message : err);
+      }
+    }
+  }
+
   function addMic(peerId, stream) {
     const audio = ensureAudio();
     if (!audio) return;
@@ -184,14 +346,18 @@
     gain.gain.value = clamp(Number(CFG.micGain ?? 1), 0, 2);
 
     const analyser = audio.ctx.createAnalyser();
-    analyser.fftSize = 1024;
+    analyser.fftSize = 2048;
     analyser.smoothingTimeConstant = 0.65;
+    const bins = new Float32Array(analyser.frequencyBinCount);
+
+    const notch = makeNotchBank(audio.ctx);
 
     const send = audio.ctx.createGain();
     send.gain.value = 1;
 
     src.connect(highpass);
-    highpass.connect(gain);
+    highpass.connect(notch.input);
+    notch.output.connect(gain);
     gain.connect(audio.master);
     gain.connect(send);
     send.connect(audio.convolver);
@@ -202,6 +368,9 @@
       highpass,
       gain,
       analyser,
+      bins,
+      notch,
+      ctx: audio.ctx,
       send,
       stream,
       audioEl,
@@ -215,6 +384,10 @@
     renderMics();
     broadcastMics();
     unlockAudio();
+
+    // ลด jitter buffer หลัง SDP นิ่งแล้ว
+    setTimeout(() => tuneReceiver(peerId), 300);
+    setTimeout(() => tuneReceiver(peerId), 1500);
   }
 
   /**
@@ -241,6 +414,10 @@
       mic.highpass.disconnect();
       mic.gain.disconnect();
       mic.send.disconnect();
+      if (mic.notch) {
+        mic.notch.input.disconnect();
+        mic.notch.output.disconnect();
+      }
     } catch {
       /* ignore */
     }
@@ -852,6 +1029,9 @@
       `Peer state                 : ${state.peerState}`,
       `Data connections           : ${state.conns.size}`,
       `Mics connected             : ${state.mics.size}`,
+      `Mic gain                   : ${Number(CFG.micGain ?? 1).toFixed(2)}`,
+      `Jitter buffer target       : ${Math.round(Number(CFG.jitterBuffer ?? 0.05) * 1000)} ms`,
+      `Echo guard                 : ${ECHO_GUARD ? `on (${activeNotches()} notch)` : 'off'}`,
       `AudioContext               : ${state.audio ? state.audio.ctx.state : 'not created'}`,
       '',
       `YouTube API                : ${window.YT && window.YT.Player ? 'loaded' : 'not loaded'}`,
@@ -998,6 +1178,24 @@
     startPeer();
     requestAnimationFrame(levelLoop);
     setInterval(updateProgress, 400);
+
+    // งานเบา ๆ ทุก 250ms: ตัดเสียงหวีด + ยืนยันค่า jitter buffer
+    setInterval(() => {
+      for (const mic of state.mics.values()) {
+        try {
+          suppressHowl(mic);
+        } catch {
+          /* ignore */
+        }
+      }
+      for (const peerId of state.calls.keys()) {
+        try {
+          tuneReceiver(peerId);
+        } catch {
+          /* ignore */
+        }
+      }
+    }, 250);
 
     document.addEventListener('keydown', onKeyDown);
 
