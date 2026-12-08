@@ -908,9 +908,9 @@
       }
 
       case 'gate': {
-        // 0 = รับไกล (−55 dB) … 100 = ชิดปากมาก (−18 dB)
+        // 0 = รับไกล (−55 dB) … 100 = ชิดปากมาก (−10 dB)
         const value = clamp(Number(msg.value), 0, 100);
-        const threshold = -55 + value * 0.37;
+        const threshold = -55 + value * 0.45;
         state.gateDb = threshold;
         const mic = state.mics.get(conn.peer);
         if (mic) mic.gateDb = threshold;

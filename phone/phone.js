@@ -582,9 +582,11 @@
   }
 
   function sensText(value) {
-    if (value < 30) return 'รับไกล';
-    if (value < 70) return 'ปกติ';
-    return 'ชิดปาก';
+    if (value < 25) return 'รับไกล';
+    if (value < 50) return 'ไกล';
+    if (value < 75) return 'ปกติ';
+    if (value < 90) return 'ใกล้';
+    return 'ชิดปากมาก';
   }
 
   function applySens(value) {
@@ -599,25 +601,23 @@
     send({ type: 'gate', value });
   }
 
-  function jitterText(value) {
-    if (value <= 0.06) return 'ต่ำ';
-    if (value >= 0.12) return 'เน็ตช้า';
-    return 'สมดุล';
-  }
-
   function applyJitter(value) {
-    S.jitter = value;
+    const next = Math.min(0.2, Math.max(0.01, Number(value) || 0.05));
+    S.jitter = next;
+
     try {
-      localStorage.setItem('karaoke.jitter', String(value));
+      localStorage.setItem('karaoke.jitter', String(next));
     } catch {
       /* ignore */
     }
-    document.querySelectorAll('#jitter-seg button').forEach((btn) => {
-      btn.classList.toggle('active', Math.abs(Number(btn.dataset.jitter) - value) < 0.001);
-    });
+
+    const slider = $('#jitter');
+    if (slider) slider.value = String(next);
+
     const label = $('#jit-label');
-    if (label) label.textContent = jitterText(value);
-    send({ type: 'jitter', value });
+    if (label) label.textContent = `${Math.round(next * 1000)} ms`;
+
+    send({ type: 'jitter', value: next });
   }
 
   function switchTab(tab) {
@@ -686,10 +686,8 @@
       applySens(Number(event.target.value));
     });
 
-    $('#jitter-seg').addEventListener('click', (event) => {
-      const btn = event.target.closest('button[data-jitter]');
-      if (!btn) return;
-      applyJitter(Number(btn.dataset.jitter));
+    $('#jitter').addEventListener('input', (event) => {
+      applyJitter(event.target.value);
     });
 
     $('#song-input').addEventListener('keydown', (event) => {
@@ -744,11 +742,10 @@
       if (label) label.textContent = sensText(S.sens);
     }
 
-    document.querySelectorAll('#jitter-seg button').forEach((btn) => {
-      btn.classList.toggle('active', Math.abs(Number(btn.dataset.jitter) - S.jitter) < 0.001);
-    });
+    const jitSlider = $('#jitter');
+    if (jitSlider) jitSlider.value = String(S.jitter);
     const jitLabel = $('#jit-label');
-    if (jitLabel) jitLabel.textContent = jitterText(S.jitter);
+    if (jitLabel) jitLabel.textContent = `${Math.round(S.jitter * 1000)} ms`;
 
     const secure = window.isSecureContext ||
       location.hostname === 'localhost' ||

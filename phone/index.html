@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Karaoke Mic</title>
-  <link rel="stylesheet" href="phone.css?v=1.1.4">
+  <link rel="stylesheet" href="phone.css?v=1.1.5">
 </head>
 <body>
 
@@ -58,15 +58,12 @@
 
       <div class="sens">
         <div class="sens-head">
-          <span>ความหน่วง</span>
-          <span id="jit-label">ต่ำ</span>
+          <span>ความหน่วง (jitter buffer)</span>
+          <span id="jit-label">50 ms</span>
         </div>
-        <div class="seg" id="jitter-seg">
-          <button type="button" data-jitter="0.05" class="active">ต่ำ</button>
-          <button type="button" data-jitter="0.1">สมดุล</button>
-          <button type="button" data-jitter="0.15">เน็ตช้า</button>
-        </div>
-        <div class="sens-scale"><span>เร็ว / เสี่ยงสะดุด</span><span>นิ่ง / ช้า</span></div>
+        <input id="jitter" class="sens-range" type="range"
+               min="0.02" max="0.2" step="0.005" value="0.05">
+        <div class="sens-scale"><span>20 ms · เสี่ยงสะดุด</span><span>200 ms · นิ่ง</span></div>
       </div>
 
       <div class="mic-actions">
@@ -115,8 +112,8 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="version.js?v=1.1.4"></script>
+  <script src="version.js?v=1.1.5"></script>
   <script src="vendor/peerjs.min.js"></script>
-  <script src="phone.js?v=1.1.4"></script>
+  <script src="phone.js?v=1.1.5"></script>
 </body>
 </html>
